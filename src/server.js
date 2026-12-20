@@ -1,8 +1,13 @@
 import "dotenv/config";
 import app from "./app.js";
 import { connectDB, closeDB } from "./config/database.js";
+import { createIndexes } from "./config/indexes.js";
+import { initializeCollections } from "./config/collections.js";
 
 const PORT = process.env.PORT || 5000;
+await connectDB();
+await initializeCollections();
+await createIndexes();
 
 const startServer = async () => {
   try {
