@@ -9,9 +9,13 @@ export const uploadFile = async (bucket, filePath, file) => {
     });
 
   if (error) {
-    throw new Error(`File upload failed: ${error.message}`);
-  }
+    const uploadError = new Error("File upload failed.");
+    uploadError.statusCode = 502;
+    uploadError.cause = error;
 
+    throw uploadError;
+  }
+  
   return data.path;
 };
 

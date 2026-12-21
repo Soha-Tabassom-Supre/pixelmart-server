@@ -21,7 +21,11 @@ export const uploadProductFiles = multer({
     const allowedTypes = isImage ? allowedImageTypes : allowedProductTypes;
 
     if (!allowedTypes.includes(file.mimetype)) {
-      return cb(new Error(`Unsupported file type: ${file.mimetype}`));
+      const error = new Error(`Unsupported file type: ${file.mimetype}`);
+
+      error.statusCode = 400;
+
+      return cb(error);
     }
 
     cb(null, true);

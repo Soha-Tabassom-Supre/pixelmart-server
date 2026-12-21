@@ -3,6 +3,7 @@ import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
 import { requireJWT } from "./middleware/requireJWT.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import productRoutes from "./routes/productRoutes.js";
 
 const app = express();
 
@@ -20,6 +21,7 @@ export const configureAuthRoutes = (auth) => {
 
 app.use(express.json());
 
+app.use("/api/products", productRoutes);
 app.get("/api/protected", requireJWT, (req, res) => {
   res.status(200).json({
     message: "JWT verified successfully!",

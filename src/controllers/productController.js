@@ -2,7 +2,11 @@ import { createProduct as createProductService } from "../services/productServic
 
 export const createProductController = async (req, res, next) => {
   try {
-    const product = await createProductService(req.validatedBody, req.user.id);
+    const product = await createProductService(
+      req.validatedBody,
+      req.user.id,
+      req.files,
+    );
 
     return res.status(201).json({
       message: "Product submitted for admin approval.",

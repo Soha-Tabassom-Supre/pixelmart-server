@@ -15,7 +15,7 @@ export const authorizeProductOwner = async (req, res, next) => {
 
     const product = await productsCollection.findOne({
       _id: new ObjectId(id),
-      sellerId: req.user.id,
+      sellerId: new ObjectId(req.user.id),
     });
 
     if (!product) {
