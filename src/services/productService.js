@@ -14,7 +14,9 @@ const category = await categoriesCollection.findOne({
 });
 
 if (!category) {
-  throw new Error("Invalid or inactive category.");
+  const error = new Error("Invalid or inactive category.");
+  error.statusCode = 400;
+  throw error;
 }
 
 const newProduct = {

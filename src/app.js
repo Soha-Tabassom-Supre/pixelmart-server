@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
 import { requireJWT } from "./middleware/requireJWT.js";
+import { errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
 
@@ -11,6 +12,7 @@ app.use(
     credentials: true,
   }),
 );
+
 
 export const configureAuthRoutes = (auth) => {
   app.all("/api/auth/{*any}", toNodeHandler(auth));
@@ -31,4 +33,5 @@ app.get("/", (req, res) => {
   });
 });
 
+app.use(errorHandler);
 export default app;
