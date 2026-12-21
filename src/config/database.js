@@ -37,6 +37,14 @@ export const getDB = () => {
   return db;
 };
 
+export const getMongoClient = () => {
+  if (!client) {
+    throw new Error("MongoDB client is not initialized.");
+  }
+
+  return client;
+};
+
 export const closeDB = async () => {
   if (client) {
     await client.close();

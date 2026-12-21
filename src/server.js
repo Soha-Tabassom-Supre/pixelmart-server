@@ -1,17 +1,26 @@
 import "dotenv/config";
-import app from "./app.js";
+
+import app, { configureAuthRoutes } from "./app.js";
 import { connectDB, closeDB } from "./config/database.js";
-import { createIndexes } from "./config/indexes.js";
 import { initializeCollections } from "./config/collections.js";
+import { createIndexes } from "./config/indexes.js";
+import { createAuth } from "./config/auth.js";
 
 const PORT = process.env.PORT || 5000;
-await connectDB();
-await initializeCollections();
-await createIndexes();
 
 const startServer = async () => {
   try {
+  
     await connectDB();
+
+    
+    await initializeCollections();
+    await createIndexes();
+
+    
+    const auth = createAuth();
+    configureAuthRoutes(auth);
+
 
     const server = app.listen(PORT, () => {
       console.log(`PixelMart server running on port ${PORT}`);
@@ -29,7 +38,8 @@ const startServer = async () => {
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
   } catch (error) {
-    console.error("Server startup failed:", error.message);
+    console.error("Server startup failed:", error);
+    await closeDB();
     process.exit(1);
   }
 };
