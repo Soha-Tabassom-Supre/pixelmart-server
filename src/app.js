@@ -1,7 +1,8 @@
 import express from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
-import { createRequireAuth } from "./middleware/requireAuth.js";
+import { requireJWT } from "./middleware/requireJWT.js";
+
 const app = express();
 
 app.use(
@@ -13,20 +14,16 @@ app.use(
 
 export const configureAuthRoutes = (auth) => {
   app.all("/api/auth/{*any}", toNodeHandler(auth));
-
-  app.get(
-    "/api/protected",
-    createRequireAuth(auth),
-    (req, res) => {
-      res.status(200).json({
-        message: "You are authenticated!",
-        user: req.user,
-      });
-    }
-  );
 };
 
 app.use(express.json());
+
+app.get("/api/protected", requireJWT, (req, res) => {
+  res.status(200).json({
+    message: "JWT verified successfully!",
+    user: req.user,
+  });
+});
 
 app.get("/", (req, res) => {
   res.status(200).json({

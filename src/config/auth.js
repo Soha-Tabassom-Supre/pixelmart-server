@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { getDB, getMongoClient } from "./database.js";
+import { jwt } from "better-auth/plugins";
 
 export const createAuth = () => {
   return betterAuth({
@@ -12,6 +13,8 @@ export const createAuth = () => {
     secret: process.env.BETTER_AUTH_SECRET,
     trustedOrigins: [process.env.FRONTEND_URL],
 
+    plugins: [jwt()],
+    
     emailAndPassword: {
       enabled: true,
     },
