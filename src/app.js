@@ -1,9 +1,12 @@
 import express from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
+
 import { requireJWT } from "./middleware/requireJWT.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+
 import productRoutes from "./routes/productRoutes.js";
+import sellerRoutes from "./routes/sellerRoutes.js";
 
 const app = express();
 
@@ -14,7 +17,6 @@ app.use(
   }),
 );
 
-
 export const configureAuthRoutes = (auth) => {
   app.all("/api/auth/{*any}", toNodeHandler(auth));
 };
@@ -22,6 +24,8 @@ export const configureAuthRoutes = (auth) => {
 app.use(express.json());
 
 app.use("/api/products", productRoutes);
+app.use("/api/sellers", sellerRoutes);
+
 app.get("/api/protected", requireJWT, (req, res) => {
   res.status(200).json({
     message: "JWT verified successfully!",
@@ -36,4 +40,5 @@ app.get("/", (req, res) => {
 });
 
 app.use(errorHandler);
+
 export default app;
