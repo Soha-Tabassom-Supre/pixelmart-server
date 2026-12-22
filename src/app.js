@@ -7,6 +7,8 @@ import { errorHandler } from "./middleware/errorHandler.js";
 
 import productRoutes from "./routes/productRoutes.js";
 import sellerRoutes from "./routes/sellerRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
+import adminProductRoutes from "./routes/adminProductRoutes.js";
 
 const app = express();
 
@@ -25,6 +27,8 @@ app.use(express.json());
 
 app.use("/api/products", productRoutes);
 app.use("/api/sellers", sellerRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/admin/products", adminProductRoutes);
 
 app.get("/api/protected", requireJWT, (req, res) => {
   res.status(200).json({
