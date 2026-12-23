@@ -20,6 +20,14 @@ export const connectDB = async () => {
 
     await db.command({ ping: 1 });
 
+  
+    await db
+      .collection("categories")
+      .createIndex(
+        { nameKey: 1 },
+        { unique: true, name: "unique_category_name" },
+      );
+
     console.log(`MongoDB connected: ${dbName}`);
 
     return db;

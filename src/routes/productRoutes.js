@@ -17,6 +17,10 @@ import {
   getApprovedProductsController,
 } from "../controllers/productController.js";
 
+import { getSellerProductsController } from "../controllers/productController.js";
+import { updateProductSchema } from "../validators/updateProductValidator.js";
+
+import { updateSellerProductController } from "../controllers/productController.js";
 const router = Router();
 
 router.get(
@@ -37,4 +41,22 @@ router.post(
   createProductController,
 );
 
+router.get(
+  "/my-products",
+  requireJWT,
+  authorizeRoles("seller"),
+  requireActiveSeller,
+  getSellerProductsController,
+);
+
+router.patch(
+  "/:productId",
+  requireJWT,
+  authorizeRoles("seller"),
+  requireActiveSeller,
+  uploadProductFiles,
+  validateFileSignatures,
+  validateBody(updateProductSchema),
+  updateSellerProductController,
+);
 export default router;

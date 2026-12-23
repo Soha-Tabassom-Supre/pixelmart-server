@@ -37,3 +37,4 @@ export const createProductSchema = z
       path: ["discountPrice"],
     },
   );
+

@@ -1,5 +1,5 @@
 import { getDB } from "../config/database.js";
-
+import { ObjectId } from "mongodb";
 export const getPendingProducts = async () => {
   const productsCollection = getDB().collection("products");
 
@@ -23,7 +23,6 @@ export const approveProduct = async (productId, adminId) => {
     {
       _id: new ObjectId(productId),
       status: "pending",
-      sellerId: { $ne: new ObjectId(adminId) },
     },
     {
       $set: {
@@ -73,7 +72,6 @@ export const rejectProduct = async (productId, adminId, rejectionReason) => {
     {
       _id: new ObjectId(productId),
       status: "pending",
-      sellerId: { $ne: new ObjectId(adminId) },
     },
     {
       $set: {
