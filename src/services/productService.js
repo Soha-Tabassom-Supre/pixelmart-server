@@ -159,3 +159,90 @@ export const createProduct = async (productData, sellerId, files) => {
     throw error;
   }
 };
+
+
+export const getApprovedProducts = async (
+  search,
+  categoryId,
+  minPrice,
+  maxPrice,
+  sortBy,
+  page = 1,
+  limit = 10,
+) => {
+  const productsCollection = getDB().collection("products");
+
+ 
+  const filter = {
+    status: "approved",
+  };
+
+
+  if (search) {
+    filter.name = {
+      $regex: search,
+      $options: "i",
+    };
+  }
+
+ 
+  if (categoryId) {
+    if (!ObjectId.isValid(categoryId)) {
+      const error = new Error("Invalid category ID.");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    filter.categoryId = new ObjectId(categoryId);
+  }
+
+
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    filter.regularPrice = {};
+
+    if (minPrice !== undefined) {
+      filter.regularPrice.$gte = Number(minPrice);
+    }
+
+    if (maxPrice !== undefined) {
+      filter.regularPrice.$lte = Number(maxPrice);
+    }
+  }
+
+
+  let sort = {};
+
+  if (sortBy === "price-low") {
+    sort = { regularPrice: 1 };
+  } else if (sortBy === "price-high") {
+    sort = { regularPrice: -1 };
+  } else {
+    sort = { createdAt: -1 };
+  }
+
+
+  const skip = (page - 1) * limit;
+
+  const totalProducts = await productsCollection.countDocuments(filter);
+
+  const totalPages = Math.ceil(totalProducts / limit);
+
+
+  const products = await productsCollection
+    .find(filter)
+    .sort(sort)
+    .skip(skip)
+    .limit(limit)
+    .toArray();
+
+
+  return {
+    products,
+    pagination: {
+      totalProducts,
+      currentPage: page,
+      totalPages,
+      limit,
+    },
+  };
+};
