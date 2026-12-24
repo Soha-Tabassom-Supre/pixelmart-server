@@ -31,8 +31,9 @@ export const connectDB = async () => {
       await db
         .collection("carts")
         .createIndex({ userId: 1 }, { unique: true, name: "unique_user_cart" });
-        
+
     console.log(`MongoDB connected: ${dbName}`);
+      
 
     return db;
   } catch (error) {

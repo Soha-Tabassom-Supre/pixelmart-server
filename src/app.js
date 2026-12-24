@@ -11,6 +11,8 @@ import adminRoutes from "./routes/adminRoutes.js";
 import adminProductRoutes from "./routes/adminProductRoutes.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
+import orderRoutes from "./routes/orderRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 
 const app = express();
 
@@ -26,6 +28,7 @@ export const configureAuthRoutes = (auth) => {
 };
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 
 app.use("/api/products", productRoutes);
 app.use("/api/sellers", sellerRoutes);
@@ -33,6 +36,8 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/admin/products", adminProductRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/cart", cartRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/payments", paymentRoutes);
 
 app.get("/api/protected", requireJWT, (req, res) => {
   res.status(200).json({
