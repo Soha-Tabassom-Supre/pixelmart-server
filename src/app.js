@@ -10,6 +10,7 @@ import sellerRoutes from "./routes/sellerRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import adminProductRoutes from "./routes/adminProductRoutes.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
+import cartRoutes from "./routes/cartRoutes.js";
 
 const app = express();
 
@@ -31,7 +32,7 @@ app.use("/api/sellers", sellerRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/admin/products", adminProductRoutes);
 app.use("/api/categories", categoryRoutes);
-
+app.use("/api/cart", cartRoutes);
 
 app.get("/api/protected", requireJWT, (req, res) => {
   res.status(200).json({
