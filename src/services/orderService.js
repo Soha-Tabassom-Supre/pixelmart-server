@@ -57,10 +57,11 @@ export const createOrder = async (buyerId) => {
     }
 
     const unitPrice =
-      product.salePrice != null && product.salePrice < product.regularPrice
-        ? product.salePrice
+      product.discountPrice != null &&
+      product.discountPrice < product.regularPrice
+        ? product.discountPrice
         : product.regularPrice;
-
+        
     const subtotal = unitPrice * cartItem.quantity;
 
     totalAmount += subtotal;

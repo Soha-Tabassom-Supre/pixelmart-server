@@ -13,6 +13,11 @@ import categoryRoutes from "./routes/categoryRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
+import sellerDashboardRoutes from "./routes/sellerDashboardRoutes.js";
+import adminDashboardRoutes from "./routes/adminDashboardRoutes.js";
+import buyerDashboardRoutes from "./routes/buyerDashboardRoutes.js";
+import sellerSalesRoutes from "./routes/sellerSalesRoutes.js";
 
 const app = express();
 
@@ -38,6 +43,11 @@ app.use("/api/categories", categoryRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/seller/dashboard", sellerDashboardRoutes);
+app.use("/api/admin/dashboard", adminDashboardRoutes);
+app.use("/api/buyer/dashboard", buyerDashboardRoutes);
+app.use("/api/seller", sellerSalesRoutes);
 
 app.get("/api/protected", requireJWT, (req, res) => {
   res.status(200).json({
