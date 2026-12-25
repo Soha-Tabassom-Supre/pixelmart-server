@@ -827,3 +827,113 @@ export const updatePaymentStatus = async (tranId, requestedStatus) => {
     await session.endSession();
   }
 };
+
+export const getAdminPayments = async ({
+  page = 1,
+  limit = 10,
+  status,
+  search = "",
+}) => {
+  const db = getDB();
+
+  const paymentsCollection = db.collection("payments");
+  const ordersCollection = db.collection("orders");
+  const usersCollection = db.collection("users");
+
+  if (
+    !Number.isInteger(page) ||
+    page < 1 ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 50
+  ) {
+    const error = new Error("Invalid pagination parameters.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const filter = {};
+
+  if (status) {
+    filter.status = status;
+  }
+
+  if (search) {
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.tranId = { $regex: escapedSearch, $options: "i" };
+  }
+
+  const skip = (page - 1) * limit;
+
+  const [payments, totalPayments] = await Promise.all([
+    paymentsCollection
+      .find(filter)
+      .project({
+        orderId: 1,
+        buyerId: 1,
+        tranId: 1,
+        amount: 1,
+        currency: 1,
+        status: 1,
+        gateway: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        paidAt: 1,
+      })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .toArray(),
+
+    paymentsCollection.countDocuments(filter),
+  ]);
+
+  const enrichedPayments = await Promise.all(
+    payments.map(async (payment) => {
+      const [order, buyer] = await Promise.all([
+        ordersCollection.findOne(
+          { _id: payment.orderId },
+          {
+            projection: {
+              totalAmount: 1,
+              currency: 1,
+              orderStatus: 1,
+              paymentStatus: 1,
+              createdAt: 1,
+            },
+          },
+        ),
+
+        usersCollection.findOne(
+          { _id: payment.buyerId },
+          {
+            projection: {
+              name: 1,
+              email: 1,
+            },
+          },
+        ),
+      ]);
+
+      return {
+        ...payment,
+        order: order || null,
+        buyer: buyer || null,
+      };
+    }),
+  );
+
+  const totalPages = Math.ceil(totalPayments / limit);
+
+  return {
+    payments: enrichedPayments,
+    pagination: {
+      totalPayments,
+      currentPage: page,
+      totalPages,
+      limit,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1,
+    },
+  };
+};

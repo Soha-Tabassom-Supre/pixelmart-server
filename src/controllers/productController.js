@@ -1,6 +1,9 @@
 import { createProduct as createProductService } from "../services/productService.js";
 import { getApprovedProducts } from "../services/productService.js";
 import { updateSellerProduct } from "../services/productService.js";
+import { archiveSellerProduct } from "../services/productService.js";
+import { getSellerProductById } from "../services/productService.js";
+
 export const createProductController = async (req, res, next) => {
   try {
     const product = await createProductService(
@@ -20,19 +23,30 @@ export const createProductController = async (req, res, next) => {
 
 export const getApprovedProductsController = async (req, res, next) => {
   try {
-    const { search, categoryId, minPrice, maxPrice, sortBy, page, limit } =
-      req.validatedQuery;
-
-    const result = await getApprovedProducts(
+    const {
       search,
       categoryId,
       minPrice,
       maxPrice,
+      minRating,
+      fileType,
       sortBy,
       page,
       limit,
-    );
+    } = req.validatedQuery;
 
+    const result = await getApprovedProducts({
+      search,
+      categoryId,
+      minPrice,
+      maxPrice,
+      minRating,
+      fileType,
+      sortBy,
+      page,
+      limit,
+    });
+    
     return res.status(200).json({
       message: "Products retrieved successfully.",
       ...result,
@@ -67,6 +81,35 @@ export const updateSellerProductController = async (req, res, next) => {
     );
 
     return res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const archiveSellerProductController = async (req, res, next) => {
+  try {
+    const result = await archiveSellerProduct(
+      req.params.productId,
+      req.user.id,
+    );
+
+    return res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSellerProductByIdController = async (req, res, next) => {
+  try {
+    const product = await getSellerProductById(
+      req.params.productId,
+      req.user.id,
+    );
+
+    return res.status(200).json({
+      message: "Seller product retrieved successfully.",
+      product,
+    });
   } catch (error) {
     next(error);
   }

@@ -2,6 +2,7 @@ import {
   getPendingProducts,
   approveProduct,
   rejectProduct,
+  getAdminProducts,
 } from "../services/adminProductService.js";
 
 export const getPendingProductsController = async (req, res, next) => {
@@ -38,6 +39,27 @@ export const rejectProductController = async (req, res, next) => {
 
     return res.status(200).json({
       message: result.message,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAdminProductsController = async (req, res, next) => {
+  try {
+    const { page, limit, status, search } = req.validatedQuery;
+
+    const result = await getAdminProducts({
+      page,
+      limit,
+      status,
+      search,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Products retrieved successfully.",
+      ...result,
     });
   } catch (error) {
     next(error);

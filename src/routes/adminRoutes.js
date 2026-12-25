@@ -12,6 +12,9 @@ import {
   rejectSellerApplicationController,
 } from "../controllers/adminController.js";
 
+import { getAllUsersController   ,blockUserController,
+  unblockUserController,updateUserRoleController} from "../controllers/adminUserController.js";
+
 const router = Router();
 
 
@@ -38,4 +41,31 @@ router.patch(
   rejectSellerApplicationController,
 );
 
+router.get(
+  "/users",
+  requireJWT,
+  authorizeRoles("admin"),
+  getAllUsersController,
+);
+
+router.patch(
+  "/users/:userId/block",
+  requireJWT,
+  authorizeRoles("admin"),
+  blockUserController,
+);
+
+router.patch(
+  "/users/:userId/unblock",
+  requireJWT,
+  authorizeRoles("admin"),
+  unblockUserController,
+);
+
+router.patch(
+  "/users/:userId/role",
+  requireJWT,
+  authorizeRoles("admin"),
+  updateUserRoleController,
+);
 export default router;

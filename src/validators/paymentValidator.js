@@ -39,3 +39,30 @@ export const initiatePaymentSchema = z
       .strict(),
   })
   .strict();
+
+export const adminPaymentQuerySchema = z
+  .object({
+    page: z.preprocess(
+      (value) => (value === "" || value === undefined ? 1 : Number(value)),
+      z.number().int().min(1).default(1),
+    ),
+
+    limit: z.preprocess(
+      (value) => (value === "" || value === undefined ? 10 : Number(value)),
+      z.number().int().min(1).max(50).default(10),
+    ),
+
+    status: z
+      .enum([
+        "initiated",
+        "review_required",
+        "paid",
+        "failed",
+        "cancelled",
+        "late_success",
+      ])
+      .optional(),
+
+    search: z.string().trim().max(100).default(""),
+  })
+  .strict();

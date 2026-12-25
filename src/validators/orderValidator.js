@@ -6,18 +6,21 @@ export const orderIdSchema = z
   })
   .strict();
 
+  export const orderQuerySchema = z
+    .object({
+      page: z.preprocess(
+        (value) => (value === "" || value === undefined ? 1 : Number(value)),
+        z.number().int().min(1).default(1),
+      ),
 
-export const orderQuerySchema = z
-  .object({
-    page: z.preprocess(
-      (value) => (value === "" || value === undefined ? 1 : Number(value)),
-      z.number().int().min(1),
-    ),
-    limit: z.preprocess(
-      (value) => (value === "" || value === undefined ? 10 : Number(value)),
-      z.number().int().min(1).max(50),
-    ),
-  })
-  .strict();
+      limit: z.preprocess(
+        (value) => (value === "" || value === undefined ? 10 : Number(value)),
+        z.number().int().min(1).max(50).default(10),
+      ),
 
+      orderStatus: z.enum(["pending", "completed"]).optional(),
+
+      paymentStatus: z.enum(["unpaid", "paid"]).optional(),
+    })
+    .strict();
   

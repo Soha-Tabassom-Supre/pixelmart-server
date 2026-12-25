@@ -11,16 +11,15 @@ import { validateQuery } from "../middleware/validateQuery.js";
 
 import { createProductSchema } from "../validators/productValidator.js";
 import { productQuerySchema } from "../validators/productQueryValidator.js";
-
+import { updateProductSchema } from "../validators/updateProductValidator.js";
+import { getSellerProductByIdController } from "../controllers/productController.js";
 import {
   createProductController,
   getApprovedProductsController,
+  getSellerProductsController,
+  updateSellerProductController,
+  archiveSellerProductController,
 } from "../controllers/productController.js";
-
-import { getSellerProductsController } from "../controllers/productController.js";
-import { updateProductSchema } from "../validators/updateProductValidator.js";
-
-import { updateSellerProductController } from "../controllers/productController.js";
 const router = Router();
 
 router.get(
@@ -49,6 +48,14 @@ router.get(
   getSellerProductsController,
 );
 
+router.get(
+  "/my-products/:productId",
+  requireJWT,
+  authorizeRoles("seller"),
+  requireActiveSeller,
+  getSellerProductByIdController,
+);
+
 router.patch(
   "/:productId",
   requireJWT,
@@ -58,5 +65,13 @@ router.patch(
   validateFileSignatures,
   validateBody(updateProductSchema),
   updateSellerProductController,
+);
+
+router.patch(
+  "/:productId/archive",
+  requireJWT,
+  authorizeRoles("seller"),
+  requireActiveSeller,
+  archiveSellerProductController,
 );
 export default router;

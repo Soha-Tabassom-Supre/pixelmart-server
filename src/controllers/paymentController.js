@@ -2,6 +2,7 @@ import {
   initiatePayment,
   completePayment,
   updatePaymentStatus,
+  getAdminPayments,
 } from "../services/paymentService.js";
 
 export const initiatePaymentController = async (req, res, next) => {
@@ -41,7 +42,6 @@ export const paymentSuccessController = async (req, res, next) => {
     next(error);
   }
 };
-
 
 export const paymentIpnController = async (req, res, next) => {
   try {
@@ -102,7 +102,6 @@ export const paymentIpnController = async (req, res, next) => {
   }
 };
 
-
 export const paymentFailController = async (req, res, next) => {
   try {
     const { tran_id: tranId } = req.body;
@@ -151,3 +150,23 @@ export const paymentCancelController = async (req, res, next) => {
   }
 };
 
+export const getAdminPaymentsController = async (req, res, next) => {
+  try {
+    const { page, limit, status, search } = req.validatedQuery;
+
+    const result = await getAdminPayments({
+      page,
+      limit,
+      status,
+      search,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Payments retrieved successfully.",
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

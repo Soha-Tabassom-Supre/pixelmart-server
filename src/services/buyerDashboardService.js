@@ -13,60 +13,105 @@ export const getBuyerDashboard = async (buyerId) => {
 
   const ordersCollection = db.collection("orders");
   const reviewsCollection = db.collection("reviews");
+  const downloadHistoryCollection = db.collection("downloadHistory");
 
-  const [orderResults, totalReviews] = await Promise.all([
-    ordersCollection
-      .aggregate([
-        {
-          $match: {
-            buyerId: buyerObjectId,
-            paymentStatus: "paid",
-            orderStatus: "completed",
+  const [orderResults, totalReviews, recentlyAccessedDownloads] =
+    await Promise.all([
+   
+      ordersCollection
+        .aggregate([
+          {
+            $match: {
+              buyerId: buyerObjectId,
+              paymentStatus: "paid",
+              orderStatus: "completed",
+            },
           },
-        },
-        {
-          $facet: {
-            summary: [
-              {
-                $group: {
-                  _id: null,
-                  totalPurchases: { $sum: 1 },
-                  totalSpent: { $sum: "$totalAmount" },
+          {
+            $facet: {
+              summary: [
+                {
+                  $group: {
+                    _id: null,
+                    totalPurchases: { $sum: 1 },
+                    totalSpent: { $sum: "$totalAmount" },
+                  },
                 },
-              },
-            ],
+              ],
 
-            purchasedProducts: [
-              { $unwind: "$items" },
-              {
-                $group: {
-                  _id: "$items.productId",
+              purchasedProducts: [
+                { $unwind: "$items" },
+                {
+                  $group: {
+                    _id: "$items.productId",
+                  },
                 },
-              },
-              {
-                $count: "total",
-              },
-            ],
+                { $count: "total" },
+              ],
 
-            recentPurchases: [
-              { $sort: { createdAt: -1 } },
-              { $limit: 5 },
-              {
-                $project: {
-                  buyerId: 0,
-                  paymentId: 0,
+              recentPurchases: [
+                { $sort: { createdAt: -1 } },
+                { $limit: 5 },
+                {
+                  $project: {
+                    buyerId: 0,
+                    paymentId: 0,
+                  },
                 },
-              },
-            ],
+              ],
+            },
           },
-        },
-      ])
-      .toArray(),
+        ])
+        .toArray(),
 
-    reviewsCollection.countDocuments({
-      buyerId: buyerObjectId,
-    }),
-  ]);
+   
+      reviewsCollection.countDocuments({
+        buyerId: buyerObjectId,
+      }),
+
+  
+      downloadHistoryCollection
+        .aggregate([
+          {
+            $match: {
+              buyerId: buyerObjectId,
+            },
+          },
+          {
+            $sort: {
+              downloadedAt: -1,
+            },
+          },
+          {
+            $limit: 5,
+          },
+          {
+            $lookup: {
+              from: "products",
+              localField: "productId",
+              foreignField: "_id",
+              as: "product",
+            },
+          },
+          {
+            $unwind: {
+              path: "$product",
+              preserveNullAndEmptyArrays: true,
+            },
+          },
+          {
+            $project: {
+              _id: 1,
+              productId: 1,
+              orderId: 1,
+              downloadedAt: 1,
+              productName: "$product.name",
+              thumbnail: "$product.thumbnail",
+            },
+          },
+        ])
+        .toArray(),
+    ]);
 
   const result = orderResults[0] || {};
 
@@ -88,6 +133,6 @@ export const getBuyerDashboard = async (buyerId) => {
 
     recentPurchases: result.recentPurchases || [],
 
-    recentlyAccessedDownloads: [],
+    recentlyAccessedDownloads,
   };
 };

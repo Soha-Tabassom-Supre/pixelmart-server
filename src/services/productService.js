@@ -31,8 +31,6 @@ const generateStorageFileName = (prefix, mimeType) => {
   return `${prefix}-${randomUUID()}.${getFileExtension(mimeType)}`;
 };
 
-
-
 export const createProduct = async (productData, sellerId, files) => {
   const db = getDB();
 
@@ -153,16 +151,17 @@ export const createProduct = async (productData, sellerId, files) => {
 };
 
 
-
-export const getApprovedProducts = async (
+export const getApprovedProducts = async ({
   search,
   categoryId,
   minPrice,
   maxPrice,
-  sortBy,
+  minRating,
+  fileType,
+  sortBy = "newest",
   page = 1,
   limit = 10,
-) => {
+}) => {
   const productsCollection = getDB().collection("products");
 
   const filter = {
@@ -170,10 +169,18 @@ export const getApprovedProducts = async (
   };
 
   if (search) {
-    filter.name = {
-      $regex: search,
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const searchRegex = {
+      $regex: escapedSearch,
       $options: "i",
     };
+
+    filter.$or = [
+      { name: searchRegex },
+      { description: searchRegex },
+      { tags: searchRegex },
+    ];
   }
 
   if (categoryId) {
@@ -190,42 +197,170 @@ export const getApprovedProducts = async (
     filter.regularPrice = {};
 
     if (minPrice !== undefined) {
-      filter.regularPrice.$gte = Number(minPrice);
+      filter.regularPrice.$gte = minPrice;
     }
 
     if (maxPrice !== undefined) {
-      filter.regularPrice.$lte = Number(maxPrice);
+      filter.regularPrice.$lte = maxPrice;
     }
+  }
+
+  if (fileType) {
+    const mimeTypes = {
+      pdf: "application/pdf",
+      zip: "application/zip",
+    };
+
+    filter["digitalFile.fileType"] = mimeTypes[fileType];
   }
 
   let sort = {};
 
   if (sortBy === "price-low") {
-    sort = { regularPrice: 1 };
+    sort = { regularPrice: 1, _id: 1 };
   } else if (sortBy === "price-high") {
-    sort = { regularPrice: -1 };
+    sort = { regularPrice: -1, _id: 1 };
+  } else if (sortBy === "best-selling") {
+    sort = { salesCount: -1, createdAt: -1, _id: 1 };
   } else {
-    sort = { createdAt: -1 };
+    sort = { createdAt: -1, _id: 1 };
+  }
+
+  const pipeline = [
+    {
+      $match: filter,
+    },
+  ];
+
+  if (sortBy === "best-selling") {
+    pipeline.push(
+      {
+        $lookup: {
+          from: "orders",
+          let: {
+            productId: "$_id",
+            sellerId: "$sellerId",
+          },
+          pipeline: [
+            {
+              $match: {
+                paymentStatus: "paid",
+                orderStatus: "completed",
+              },
+            },
+            {
+              $unwind: "$items",
+            },
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$items.productId", "$$productId"] },
+                    { $eq: ["$items.sellerId", "$$sellerId"] },
+                  ],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                salesCount: {
+                  $sum: "$items.quantity",
+                },
+              },
+            },
+          ],
+          as: "salesData",
+        },
+      },
+      {
+        $addFields: {
+          salesCount: {
+            $ifNull: [{ $arrayElemAt: ["$salesData.salesCount", 0] }, 0],
+          },
+        },
+      },
+      {
+        $project: {
+          salesData: 0,
+        },
+      },
+    );
+  }
+
+
+  pipeline.push(
+    {
+      $lookup: {
+        from: "reviews",
+        let: {
+          productId: "$_id",
+        },
+        pipeline: [
+          {
+            $match: {
+              isHidden: { $ne: true },
+              $expr: {
+                $eq: ["$productId", "$$productId"],
+              },
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              averageRating: { $avg: "$rating" },
+            },
+          },
+        ],
+        as: "ratingData",
+      },
+    },
+    {
+      $addFields: {
+        averageRating: {
+          $round: [
+            {
+              $ifNull: [{ $arrayElemAt: ["$ratingData.averageRating", 0] }, 0],
+            },
+            2,
+          ],
+        },
+      },
+    },
+    {
+      $project: {
+        ratingData: 0,
+      },
+    },
+  );
+
+  if (minRating !== undefined) {
+    pipeline.push({
+      $match: {
+        averageRating: { $gte: minRating },
+      },
+    });
   }
 
   const skip = (page - 1) * limit;
 
-  const totalProducts = await productsCollection.countDocuments(filter);
-  const totalPages = Math.ceil(totalProducts / limit);
+  pipeline.push({
+    $facet: {
+      products: [{ $sort: sort }, { $skip: skip }, { $limit: limit }],
+      metadata: [{ $count: "totalProducts" }],
+    },
+  });
 
-  const products = await productsCollection
-    .find(filter)
-    .sort(sort)
-    .skip(skip)
-    .limit(limit)
-    .toArray();
+  const [result] = await productsCollection.aggregate(pipeline).toArray();
+
+  const totalProducts = result.metadata[0]?.totalProducts ?? 0;
 
   return {
-    products,
+    products: result.products,
     pagination: {
       totalProducts,
       currentPage: page,
-      totalPages,
+      totalPages: Math.ceil(totalProducts / limit),
       limit,
     },
   };
@@ -234,19 +369,156 @@ export const getApprovedProducts = async (
 
 
 export const getSellerProducts = async (sellerId) => {
-  const productsCollection = getDB().collection("products");
+  if (!ObjectId.isValid(sellerId)) {
+    const error = new Error("Invalid seller ID.");
+    error.statusCode = 400;
+    throw error;
+  }
 
-  const products = await productsCollection
-    .find({
-      sellerId: new ObjectId(sellerId),
-    })
-    .sort({ createdAt: -1 })
+  const sellerObjectId = new ObjectId(sellerId);
+
+  const products = await getDB()
+    .collection("products")
+    .aggregate([
+      {
+        $match: {
+          sellerId: sellerObjectId,
+        },
+      },
+
+      {
+        $lookup: {
+          from: "categories",
+          localField: "categoryId",
+          foreignField: "_id",
+          as: "category",
+        },
+      },
+
+      {
+        $unwind: {
+          path: "$category",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+
+      {
+        $lookup: {
+          from: "orders",
+          let: {
+            productId: "$_id",
+            sellerId: "$sellerId",
+          },
+          pipeline: [
+            {
+              $match: {
+                paymentStatus: "paid",
+                orderStatus: "completed",
+              },
+            },
+            {
+              $unwind: "$items",
+            },
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$items.productId", "$$productId"] },
+                    { $eq: ["$items.sellerId", "$$sellerId"] },
+                  ],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                salesCount: {
+                  $sum: "$items.quantity",
+                },
+              },
+            },
+          ],
+          as: "salesData",
+        },
+      },
+
+      {
+        $lookup: {
+          from: "reviews",
+          let: {
+            productId: "$_id",
+          },
+          pipeline: [
+            {
+              $match: {
+                isHidden: { $ne: true },
+              },
+            },
+            {
+              $match: {
+                $expr: {
+                  $eq: ["$productId", "$$productId"],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                averageRating: { $avg: "$rating" },
+                reviewCount: { $sum: 1 },
+              },
+            },
+          ],
+          as: "reviewData",
+        },
+      },
+
+      {
+        $addFields: {
+          categoryName: {
+            $ifNull: ["$category.name", "Uncategorized"],
+          },
+
+          salesCount: {
+            $ifNull: [{ $arrayElemAt: ["$salesData.salesCount", 0] }, 0],
+          },
+
+          averageRating: {
+            $round: [
+              {
+                $ifNull: [
+                  { $arrayElemAt: ["$reviewData.averageRating", 0] },
+                  0,
+                ],
+              },
+              2,
+            ],
+          },
+
+          reviewCount: {
+            $ifNull: [{ $arrayElemAt: ["$reviewData.reviewCount", 0] }, 0],
+          },
+        },
+      },
+
+      {
+        $sort: {
+          createdAt: -1,
+        },
+      },
+
+      {
+        $project: {
+          category: 0,
+          salesData: 0,
+          reviewData: 0,
+        },
+      },
+    ])
     .toArray();
 
   return products;
 };
-
-
 
 export const updateSellerProduct = async (
   productId,
@@ -277,6 +549,12 @@ export const updateSellerProduct = async (
     throw error;
   }
 
+  if (product.status === "archived") {
+    const error = new Error("Archived products cannot be updated.");
+    error.statusCode = 409;
+    throw error;
+  }
+
   const updatedData = { ...updateData };
 
   if (updatedData.categoryId) {
@@ -293,7 +571,6 @@ export const updateSellerProduct = async (
 
     updatedData.categoryId = new ObjectId(updatedData.categoryId);
   }
-
 
   const regularPrice = updatedData.regularPrice ?? product.regularPrice;
 
@@ -325,7 +602,6 @@ export const updateSellerProduct = async (
   const folder = `products/${productId}`;
 
   try {
-  
     if (files?.thumbnail?.[0]) {
       const file = files.thumbnail[0];
 
@@ -392,7 +668,6 @@ export const updateSellerProduct = async (
       updatedData.previewImages = newPreviews;
     }
 
- 
     if (files?.digitalFile?.[0]) {
       const file = files.digitalFile[0];
 
@@ -422,7 +697,6 @@ export const updateSellerProduct = async (
       };
     }
 
-
     const result = await productsCollection.updateOne(
       {
         _id: productObjectId,
@@ -449,7 +723,6 @@ export const updateSellerProduct = async (
       throw error;
     }
   } catch (error) {
-
     for (const bucket of [PUBLIC_BUCKET, PRIVATE_BUCKET]) {
       const paths = uploadedFiles
         .filter((file) => file.bucket === bucket)
@@ -460,7 +733,6 @@ export const updateSellerProduct = async (
 
     throw error;
   }
-
 
   for (const bucket of [PUBLIC_BUCKET, PRIVATE_BUCKET]) {
     const paths = oldFiles
@@ -473,4 +745,64 @@ export const updateSellerProduct = async (
   return {
     message: "Product updated and submitted for review.",
   };
+};
+
+export const archiveSellerProduct = async (productId, sellerId) => {
+  if (!ObjectId.isValid(productId) || !ObjectId.isValid(sellerId)) {
+    const error = new Error("Invalid product or seller ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const productsCollection = getDB().collection("products");
+
+  const result = await productsCollection.updateOne(
+    {
+      _id: new ObjectId(productId),
+      sellerId: new ObjectId(sellerId),
+      status: { $in: ["pending", "approved", "rejected"] },
+    },
+    {
+      $set: {
+        status: "archived",
+        archivedAt: new Date(),
+        updatedAt: new Date(),
+      },
+    },
+  );
+
+  if (result.matchedCount === 0) {
+    const error = new Error(
+      "Product not found, already archived, or archive not permitted.",
+    );
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return {
+    message: "Product archived successfully.",
+  };
+};
+
+export const getSellerProductById = async (productId, sellerId) => {
+  if (!ObjectId.isValid(productId) || !ObjectId.isValid(sellerId)) {
+    const error = new Error("Invalid product or seller ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const product = await getDB()
+    .collection("products")
+    .findOne({
+      _id: new ObjectId(productId),
+      sellerId: new ObjectId(sellerId),
+    });
+
+  if (!product) {
+    const error = new Error("Product not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return product;
 };

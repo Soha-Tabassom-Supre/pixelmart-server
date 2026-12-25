@@ -11,6 +11,9 @@ import {
   approveProductController,
   rejectProductController,
 } from "../controllers/adminProductController.js";
+import { getAdminProductsController } from "../controllers/adminProductController.js";
+import { validateQuery } from "../middleware/validateQuery.js";
+import { adminProductQuerySchema } from "../validators/adminProductValidator.js";
 
 const router = Router();
 
@@ -38,4 +41,11 @@ router.patch(
   rejectProductController,
 );
 
+router.get(
+  "/",
+  requireJWT,
+  authorizeRoles("admin"),
+  validateQuery(adminProductQuerySchema),
+  getAdminProductsController,
+);
 export default router;

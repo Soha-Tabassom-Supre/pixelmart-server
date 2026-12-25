@@ -34,3 +34,22 @@ export const getPublicFileUrl = (bucket, filePath) => {
 
   return data.publicUrl;
 };
+
+
+export const createSignedFileUrl = async (bucket, filePath, expiresIn = 60) => {
+  const { data, error } = await supabase.storage
+    .from(bucket)
+    .createSignedUrl(filePath, expiresIn);
+
+  if (error || !data?.signedUrl) {
+    const signedUrlError = new Error("Could not generate secure download URL.");
+
+    signedUrlError.statusCode = 502;
+    signedUrlError.cause = error;
+
+    throw signedUrlError;
+  }
+
+  return data.signedUrl;
+};
+

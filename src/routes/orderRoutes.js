@@ -11,7 +11,7 @@ import {
 import { requireJWT } from "../middleware/requireJWT.js";
 import { authorizeRoles } from "../middleware/authorizeRoles.js";
 import { requireActiveSeller } from "../middleware/requireActiveSeller.js";
-
+import { getAdminOrderByIdController } from "../controllers/orderController.js";
 import {
   orderIdSchema,
   orderQuerySchema,
@@ -53,4 +53,11 @@ router.get(
   getAllOrdersController,
 );
 
+router.get(
+  "/admin/:orderId",
+  requireJWT,
+  authorizeRoles("admin"),
+  validateParams(orderIdSchema),
+  getAdminOrderByIdController,
+);
 export default router;

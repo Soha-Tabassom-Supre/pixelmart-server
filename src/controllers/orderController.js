@@ -4,6 +4,7 @@ import {
   getBuyerOrderById,
   getSellerOrders,
   getAllOrders,
+  getAdminOrderById
 } from "../services/orderService.js";
 
 export const createOrderController = async (req, res, next) => {
@@ -69,13 +70,28 @@ export const getSellerOrdersController = async (req, res, next) => {
 
 export const getAllOrdersController = async (req, res, next) => {
   try {
-    const { page, limit } = req.validatedQuery;
+    const { page, limit, orderStatus, paymentStatus } = req.validatedQuery;
 
-    const result = await getAllOrders(page, limit);
+    const result = await getAllOrders(page, limit, orderStatus, paymentStatus);
 
     return res.status(200).json({
       success: true,
       ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAdminOrderByIdController = async (req, res, next) => {
+  try {
+    const { orderId } = req.validatedParams;
+
+    const order = await getAdminOrderById(orderId);
+
+    return res.status(200).json({
+      success: true,
+      order,
     });
   } catch (error) {
     next(error);

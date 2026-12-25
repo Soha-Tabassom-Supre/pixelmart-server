@@ -9,8 +9,13 @@ const optionalNumber = (schema) =>
 
 export const productQuerySchema = z
   .object({
-    search: z.string().trim().optional(),
-
+    search: z
+      .string()
+      .trim()
+      .max(100, "Search cannot exceed 100 characters.")
+      .transform((value) => value || undefined)
+      .optional(),
+      
     categoryId: z
       .string()
       .regex(/^[0-9a-fA-F]{24}$/, "Invalid category ID.")
@@ -20,11 +25,17 @@ export const productQuerySchema = z
 
     maxPrice: optionalNumber(z.coerce.number().min(0)),
 
-    sortBy: z.enum(["newest", "price-low", "price-high"]).default("newest"),
+    minRating: optionalNumber(z.coerce.number().min(1).max(5)),
+
+    sortBy: z
+      .enum(["newest", "price-low", "price-high", "best-selling"])
+      .default("newest"),
 
     page: z.coerce.number().int().min(1).default(1),
 
     limit: z.coerce.number().int().min(1).max(50).default(10),
+
+    fileType: z.enum(["pdf", "zip"]).optional(),
   })
   .strict()
   .refine(

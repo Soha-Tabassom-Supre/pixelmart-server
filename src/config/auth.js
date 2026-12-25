@@ -14,7 +14,7 @@ export const createAuth = () => {
     trustedOrigins: [process.env.FRONTEND_URL],
 
     plugins: [jwt()],
-    
+
     emailAndPassword: {
       enabled: true,
     },
@@ -31,14 +31,14 @@ export const createAuth = () => {
         },
 
         accountStatus: {
-          type: ["buyer", "seller", "admin"],
+          type: ["active", "blocked"],
           required: false,
           defaultValue: "active",
           input: false,
         },
 
         sellerStatus: {
-          type: ["buyer", "seller", "admin"],
+          type: ["not_applied", "pending", "rejected", "active", "suspended"],
           required: false,
           defaultValue: "not_applied",
           input: false,

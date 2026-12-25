@@ -28,6 +28,13 @@ export const createReview = async (buyerId, productId, rating, comment) => {
     throw error;
   }
 
+
+if (product.sellerId?.toString() === buyerObjectId.toString()) {
+  const error = new Error("You cannot review your own product.");
+  error.statusCode = 403;
+  throw error;
+}
+
   const existingReview = await reviewsCollection.findOne({
     buyerId: buyerObjectId,
     productId: productObjectId,
@@ -61,6 +68,7 @@ export const createReview = async (buyerId, productId, rating, comment) => {
     productId: productObjectId,
     rating,
     comment,
+    isHidden: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -90,6 +98,7 @@ export const createReview = async (buyerId, productId, rating, comment) => {
 
 export const getProductReviews = async (productId, page = 1, limit = 10) => {
   const db = getDB();
+
   const reviewsCollection = db.collection("reviews");
   const usersCollection = db.collection("users");
 
@@ -112,7 +121,11 @@ export const getProductReviews = async (productId, page = 1, limit = 10) => {
   }
 
   const productObjectId = new ObjectId(productId);
-  const filter = { productId: productObjectId };
+
+  const filter = {
+    productId: productObjectId,
+    isHidden: { $ne: true },
+  };
 
   const skip = (page - 1) * limit;
 
@@ -227,3 +240,175 @@ export const deleteReview = async (buyerId, reviewId) => {
     message: "Review deleted successfully.",
   };
 };
+
+
+export const getAllReviews = async (page = 1, limit = 10, status = "all") => {
+  const db = getDB();
+  const reviewsCollection = db.collection("reviews");
+  const usersCollection = db.collection("users");
+  const productsCollection = db.collection("products");
+
+  if (
+    !Number.isInteger(page) ||
+    page < 1 ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 50
+  ) {
+    const error = new Error("Invalid pagination parameters.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (!["all", "visible", "hidden"].includes(status)) {
+    const error = new Error("Invalid review status.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const filter = {};
+
+  if (status === "visible") {
+    filter.isHidden = { $ne: true };
+  } else if (status === "hidden") {
+    filter.isHidden = true;
+  }
+
+  const skip = (page - 1) * limit;
+
+  const [reviews, totalReviews] = await Promise.all([
+    reviewsCollection
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .toArray(),
+
+    reviewsCollection.countDocuments(filter),
+  ]);
+
+  const buyerIds = [
+    ...new Map(
+      reviews.map((review) => [review.buyerId.toString(), review.buyerId]),
+    ).values(),
+  ];
+
+  const productIds = [
+    ...new Map(
+      reviews.map((review) => [review.productId.toString(), review.productId]),
+    ).values(),
+  ];
+
+  const [buyers, products] = await Promise.all([
+    usersCollection
+      .find({ _id: { $in: buyerIds } }, { projection: { name: 1, email: 1 } })
+      .toArray(),
+
+    productsCollection
+      .find({ _id: { $in: productIds } }, { projection: { name: 1 } })
+      .toArray(),
+  ]);
+
+  const buyerMap = new Map(
+    buyers.map((buyer) => [buyer._id.toString(), buyer]),
+  );
+
+  const productMap = new Map(
+    products.map((product) => [product._id.toString(), product]),
+  );
+
+  const populatedReviews = reviews.map((review) => ({
+    ...review,
+    buyer: buyerMap.get(review.buyerId.toString()) || null,
+    product: productMap.get(review.productId.toString()) || null,
+    isHidden: review.isHidden === true,
+  }));
+
+  return {
+    reviews: populatedReviews,
+    pagination: {
+      totalReviews,
+      currentPage: page,
+      totalPages: Math.ceil(totalReviews / limit),
+      limit,
+    },
+  };
+};
+
+
+export const updateReviewVisibility = async (
+  reviewId,
+  isHidden,
+  moderationReason,
+  adminId,
+) => {
+  const reviewsCollection = getDB().collection("reviews");
+
+  if (!ObjectId.isValid(reviewId) || !ObjectId.isValid(adminId)) {
+    const error = new Error("Invalid review or admin ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (typeof isHidden !== "boolean") {
+    const error = new Error("Review visibility must be a boolean.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const now = new Date();
+
+  const updateOperation = isHidden
+    ? (() => {
+        const reason = moderationReason?.trim();
+
+        if (!reason || reason.length < 10 || reason.length > 500) {
+          const error = new Error(
+            "A moderation reason between 10 and 500 characters is required.",
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+
+        return {
+          $set: {
+            isHidden: true,
+            moderationReason: reason,
+            moderatedAt: now,
+            moderatedBy: new ObjectId(adminId),
+            updatedAt: now,
+          },
+        };
+      })()
+    : {
+        $set: {
+          isHidden: false,
+          updatedAt: now,
+        },
+        $unset: {
+          moderationReason: "",
+          moderatedAt: "",
+          moderatedBy: "",
+        },
+      };
+
+  const result = await reviewsCollection.findOneAndUpdate(
+    { _id: new ObjectId(reviewId) },
+    updateOperation,
+    { returnDocument: "after" },
+  );
+
+  if (!result) {
+    const error = new Error("Review not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return {
+    message: isHidden
+      ? "Review hidden successfully."
+      : "Review restored successfully.",
+    review: result,
+  };
+};
+

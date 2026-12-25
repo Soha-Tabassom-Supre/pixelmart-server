@@ -18,6 +18,10 @@ import sellerDashboardRoutes from "./routes/sellerDashboardRoutes.js";
 import adminDashboardRoutes from "./routes/adminDashboardRoutes.js";
 import buyerDashboardRoutes from "./routes/buyerDashboardRoutes.js";
 import sellerSalesRoutes from "./routes/sellerSalesRoutes.js";
+import downloadRoutes from "./routes/downloadRoutes.js";
+import adminReviewRoutes from "./routes/adminReviewRoutes.js";
+import sellerReviewRoutes from "./routes/sellerReviewRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
 
 const app = express();
 
@@ -47,7 +51,11 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/seller/dashboard", sellerDashboardRoutes);
 app.use("/api/admin/dashboard", adminDashboardRoutes);
 app.use("/api/buyer/dashboard", buyerDashboardRoutes);
+app.use("/api/seller/reviews", sellerReviewRoutes);
 app.use("/api/seller", sellerSalesRoutes);
+app.use("/api/downloads", downloadRoutes);
+app.use("/api/admin/reviews", adminReviewRoutes);
+app.use("/api/users", userRoutes);
 
 app.get("/api/protected", requireJWT, (req, res) => {
   res.status(200).json({

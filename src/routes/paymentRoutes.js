@@ -14,6 +14,12 @@ import {
   paymentIpnController,
 } from "../controllers/paymentController.js";
 
+import { validateQuery } from "../middleware/validateBody.js";
+
+import { adminPaymentQuerySchema } from "../validators/paymentValidator.js";
+
+import { getAdminPaymentsController } from "../controllers/paymentController.js";
+
 const router = Router();
 
 router.post(
@@ -28,4 +34,11 @@ router.post("/success", paymentSuccessController);
 router.post("/fail", paymentFailController);
 router.post("/cancel", paymentCancelController);
 router.post("/ipn", paymentIpnController);
+router.get(
+  "/admin",
+  requireJWT,
+  authorizeRoles("admin"),
+  validateQuery(adminPaymentQuerySchema),
+  getAdminPaymentsController,
+);
 export default router;

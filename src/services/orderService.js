@@ -61,7 +61,7 @@ export const createOrder = async (buyerId) => {
       product.discountPrice < product.regularPrice
         ? product.discountPrice
         : product.regularPrice;
-        
+
     const subtotal = unitPrice * cartItem.quantity;
 
     totalAmount += subtotal;
@@ -187,9 +187,13 @@ export const getSellerOrders = async (sellerId) => {
   return sellerOrders;
 };
 
-export const getAllOrders = async (page = 1, limit = 10) => {
+export const getAllOrders = async (
+  page = 1,
+  limit = 10,
+  orderStatus,
+  paymentStatus,
+) => {
   const ordersCollection = getDB().collection("orders");
-
 
   if (
     !Number.isInteger(page) ||
@@ -203,26 +207,62 @@ export const getAllOrders = async (page = 1, limit = 10) => {
     throw error;
   }
 
+  const filter = {};
+
+  if (orderStatus) {
+    filter.orderStatus = orderStatus;
+  }
+
+  if (paymentStatus) {
+    filter.paymentStatus = paymentStatus;
+  }
+
   const skip = (page - 1) * limit;
 
   const [orders, totalOrders] = await Promise.all([
     ordersCollection
-      .find({})
+      .find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .toArray(),
 
-    ordersCollection.countDocuments({}),
+    ordersCollection.countDocuments(filter),
   ]);
+
+  const totalPages = Math.ceil(totalOrders / limit);
 
   return {
     orders,
     pagination: {
       totalOrders,
       currentPage: page,
-      totalPages: Math.ceil(totalOrders / limit),
+      totalPages,
       limit,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1,
     },
   };
+};
+
+export const getAdminOrderById = async (orderId) => {
+  const ordersCollection = getDB().collection("orders");
+
+  if (!ObjectId.isValid(orderId)) {
+    const error = new Error("Invalid order ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const order = await ordersCollection.findOne({
+    _id: new ObjectId(orderId),
+  });
+
+  if (!order) {
+    const error = new Error("Order not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return order;
 };
