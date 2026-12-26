@@ -14,7 +14,8 @@ import {
 import { getAdminProductsController } from "../controllers/adminProductController.js";
 import { validateQuery } from "../middleware/validateQuery.js";
 import { adminProductQuerySchema } from "../validators/adminProductValidator.js";
-
+import { setProductFeaturedController } from "../controllers/adminProductController.js";
+import { featuredProductSchema } from "../validators/adminProductValidator.js";
 const router = Router();
 
 router.get(
@@ -48,4 +49,13 @@ router.get(
   validateQuery(adminProductQuerySchema),
   getAdminProductsController,
 );
+
+router.patch(
+  "/:productId/featured",
+  requireJWT,
+  authorizeRoles("admin"),
+  validateBody(featuredProductSchema),
+  setProductFeaturedController,
+);
+
 export default router;

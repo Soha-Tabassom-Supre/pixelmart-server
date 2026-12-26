@@ -15,7 +15,7 @@ export const getMyProfileController = async (req, res, next) => {
 
 export const updateMyProfileController = async (req, res, next) => {
   try {
-    const user = await updateMyProfile(req.user.id, req.body);
+    const user = await updateMyProfile(req.user.id, req.validatedBody);
 
     return res.status(200).json({
       message: "Profile updated successfully.",

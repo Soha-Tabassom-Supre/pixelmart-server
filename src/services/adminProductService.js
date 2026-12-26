@@ -24,7 +24,7 @@ export const approveProduct = async (productId, adminId) => {
     error.statusCode = 400;
     throw error;
   }
-  
+
   const result = await productsCollection.updateOne(
     {
       _id: new ObjectId(productId),
@@ -149,5 +149,47 @@ export const getAdminProducts = async ({
       hasNextPage: page * limit < totalProducts,
       hasPreviousPage: page > 1,
     },
+  };
+};
+
+export const setProductFeatured = async (productId, isFeatured) => {
+  const productsCollection = getDB().collection("products");
+
+  if (!ObjectId.isValid(productId)) {
+    const error = new Error("Invalid product ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const filter = {
+    _id: new ObjectId(productId),
+  };
+
+  if (isFeatured) {
+    filter.status = "approved";
+  }
+
+  const result = await productsCollection.updateOne(filter, {
+    $set: {
+      isFeatured,
+      featuredAt: isFeatured ? new Date() : null,
+      updatedAt: new Date(),
+    },
+  });
+
+  if (result.matchedCount === 0) {
+    const error = new Error(
+      isFeatured
+        ? "Product not found or product is not approved."
+        : "Product not found.",
+    );
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return {
+    message: isFeatured
+      ? "Product featured successfully."
+      : "Product removed from featured products successfully.",
   };
 };

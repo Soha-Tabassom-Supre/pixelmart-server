@@ -25,3 +25,9 @@ export const adminProductQuerySchema = z
     search: z.string().trim().max(100).default(""),
   })
   .strict();
+
+export const featuredProductSchema = z.object({
+  isFeatured: z.boolean({
+    error: "isFeatured must be true or false.",
+  }),
+}).strict();
