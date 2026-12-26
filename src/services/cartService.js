@@ -98,6 +98,7 @@ export const addToCart = async (userId, productId, quantity) => {
   };
 };
 
+
 export const getCart = async (userId) => {
   const cartsCollection = getDB().collection("carts");
   const productsCollection = getDB().collection("products");
@@ -146,8 +147,9 @@ export const getCart = async (userId) => {
     }
 
     const unitPrice =
-      product.salePrice != null && product.salePrice < product.regularPrice
-        ? product.salePrice
+      product.discountPrice != null &&
+      product.discountPrice < product.regularPrice
+        ? product.discountPrice
         : product.regularPrice;
 
     const subtotal = unitPrice * cartItem.quantity;
@@ -163,7 +165,7 @@ export const getCart = async (userId) => {
         name: product.name,
         thumbnail: product.thumbnail,
         regularPrice: product.regularPrice,
-        salePrice: product.salePrice,
+        discountPrice: product.discountPrice,
       },
       unitPrice,
       subtotal,

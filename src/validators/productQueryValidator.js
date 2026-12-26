@@ -2,10 +2,9 @@ import { z } from "zod";
 
 const optionalNumber = (schema) =>
   z.preprocess(
-    (value) => (value === "" ? undefined : value),
+    (value) => (value === "" || value === undefined ? undefined : value),
     schema.optional(),
   );
-
 
 export const productQuerySchema = z
   .object({
@@ -15,17 +14,21 @@ export const productQuerySchema = z
       .max(100, "Search cannot exceed 100 characters.")
       .transform((value) => value || undefined)
       .optional(),
-      
+
     categoryId: z
       .string()
       .regex(/^[0-9a-fA-F]{24}$/, "Invalid category ID.")
       .optional(),
 
-    minPrice: optionalNumber(z.coerce.number().min(0)),
+    minPrice: optionalNumber(
+      z.coerce.number().finite().min(0, "Minimum price cannot be negative."),
+    ),
 
-    maxPrice: optionalNumber(z.coerce.number().min(0)),
+    maxPrice: optionalNumber(
+      z.coerce.number().finite().min(0, "Maximum price cannot be negative."),
+    ),
 
-    minRating: optionalNumber(z.coerce.number().min(1).max(5)),
+    minRating: optionalNumber(z.coerce.number().finite().min(1).max(5)),
 
     sortBy: z
       .enum(["newest", "price-low", "price-high", "best-selling"])

@@ -31,6 +31,10 @@ const generateStorageFileName = (prefix, mimeType) => {
   return `${prefix}-${randomUUID()}.${getFileExtension(mimeType)}`;
 };
 
+const publicProductProjection = {
+  digitalFile: 0,
+};
+
 export const createProduct = async (productData, sellerId, files) => {
   const db = getDB();
 
@@ -41,7 +45,7 @@ export const createProduct = async (productData, sellerId, files) => {
 
   const category = await categoriesCollection.findOne({
     _id: categoryId,
-    status: "active",
+    isActive: true,
   });
 
   if (!category) {
@@ -122,17 +126,13 @@ export const createProduct = async (productData, sellerId, files) => {
 
     const newProduct = {
       ...productData,
-
       _id: productId,
       categoryId,
       sellerId: new ObjectId(sellerId),
-
       thumbnail,
       previewImages,
       digitalFile: digitalProduct,
-
       status: "pending",
-
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -150,7 +150,6 @@ export const createProduct = async (productData, sellerId, files) => {
   }
 };
 
-
 export const getApprovedProducts = async ({
   search,
   categoryId,
@@ -162,7 +161,8 @@ export const getApprovedProducts = async ({
   page = 1,
   limit = 10,
 }) => {
-  const productsCollection = getDB().collection("products");
+  const db = getDB();
+  const productsCollection = db.collection("products");
 
   const filter = {
     status: "approved",
@@ -288,7 +288,6 @@ export const getApprovedProducts = async ({
     );
   }
 
-
   pipeline.push(
     {
       $lookup: {
@@ -309,6 +308,7 @@ export const getApprovedProducts = async ({
             $group: {
               _id: null,
               averageRating: { $avg: "$rating" },
+              totalReviews: { $sum: 1 },
             },
           },
         ],
@@ -324,6 +324,9 @@ export const getApprovedProducts = async ({
             },
             2,
           ],
+        },
+        totalReviews: {
+          $ifNull: [{ $arrayElemAt: ["$ratingData.totalReviews", 0] }, 0],
         },
       },
     },
@@ -341,6 +344,61 @@ export const getApprovedProducts = async ({
       },
     });
   }
+
+  pipeline.push(
+    {
+      $lookup: {
+        from: "categories",
+        localField: "categoryId",
+        foreignField: "_id",
+        as: "category",
+      },
+    },
+    {
+      $unwind: {
+        path: "$category",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+    {
+      $lookup: {
+        from: "users",
+        localField: "sellerId",
+        foreignField: "_id",
+        pipeline: [
+          {
+            $project: {
+              name: 1,
+            },
+          },
+        ],
+        as: "seller",
+      },
+    },
+    {
+      $unwind: {
+        path: "$seller",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+    {
+      $addFields: {
+        categoryName: {
+          $ifNull: ["$category.name", "Uncategorized"],
+        },
+        sellerName: {
+          $ifNull: ["$seller.name", "Unknown seller"],
+        },
+      },
+    },
+    {
+      $project: {
+        ...publicProductProjection,
+        category: 0,
+        seller: 0,
+      },
+    },
+  );
 
   const skip = (page - 1) * limit;
 
@@ -367,6 +425,127 @@ export const getApprovedProducts = async ({
 };
 
 
+export const getPublicProductById = async (productId) => {
+  if (!ObjectId.isValid(productId)) {
+    const error = new Error("Invalid product ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const products = await getDB()
+    .collection("products")
+    .aggregate([
+      {
+        $match: {
+          _id: new ObjectId(productId),
+          status: "approved",
+        },
+      },
+      {
+        $lookup: {
+          from: "categories",
+          localField: "categoryId",
+          foreignField: "_id",
+          as: "category",
+        },
+      },
+      {
+        $unwind: {
+          path: "$category",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $lookup: {
+          from: "users",
+          localField: "sellerId",
+          foreignField: "_id",
+          pipeline: [
+            {
+              $project: {
+                name: 1,
+              },
+            },
+          ],
+          as: "seller",
+        },
+      },
+      {
+        $unwind: {
+          path: "$seller",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $lookup: {
+          from: "reviews",
+          let: {
+            productId: "$_id",
+          },
+          pipeline: [
+            {
+              $match: {
+                isHidden: { $ne: true },
+                $expr: {
+                  $eq: ["$productId", "$$productId"],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                averageRating: { $avg: "$rating" },
+                totalReviews: { $sum: 1 },
+              },
+            },
+          ],
+          as: "ratingData",
+        },
+      },
+      {
+        $addFields: {
+          categoryName: {
+            $ifNull: ["$category.name", "Uncategorized"],
+          },
+          sellerName: {
+            $ifNull: ["$seller.name", "Unknown seller"],
+          },
+          averageRating: {
+            $round: [
+              {
+                $ifNull: [
+                  { $arrayElemAt: ["$ratingData.averageRating", 0] },
+                  0,
+                ],
+              },
+              2,
+            ],
+          },
+          totalReviews: {
+            $ifNull: [{ $arrayElemAt: ["$ratingData.totalReviews", 0] }, 0],
+          },
+        },
+      },
+      {
+        $project: {
+          ...publicProductProjection,
+          category: 0,
+          seller: 0,
+          ratingData: 0,
+        },
+      },
+    ])
+    .toArray();
+
+  if (!products.length) {
+    const error = new Error("Product not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return products[0];
+};
+
 
 export const getSellerProducts = async (sellerId) => {
   if (!ObjectId.isValid(sellerId)) {
@@ -385,7 +564,6 @@ export const getSellerProducts = async (sellerId) => {
           sellerId: sellerObjectId,
         },
       },
-
       {
         $lookup: {
           from: "categories",
@@ -394,14 +572,12 @@ export const getSellerProducts = async (sellerId) => {
           as: "category",
         },
       },
-
       {
         $unwind: {
           path: "$category",
           preserveNullAndEmptyArrays: true,
         },
       },
-
       {
         $lookup: {
           from: "orders",
@@ -441,7 +617,6 @@ export const getSellerProducts = async (sellerId) => {
           as: "salesData",
         },
       },
-
       {
         $lookup: {
           from: "reviews",
@@ -452,10 +627,6 @@ export const getSellerProducts = async (sellerId) => {
             {
               $match: {
                 isHidden: { $ne: true },
-              },
-            },
-            {
-              $match: {
                 $expr: {
                   $eq: ["$productId", "$$productId"],
                 },
@@ -472,17 +643,14 @@ export const getSellerProducts = async (sellerId) => {
           as: "reviewData",
         },
       },
-
       {
         $addFields: {
           categoryName: {
             $ifNull: ["$category.name", "Uncategorized"],
           },
-
           salesCount: {
             $ifNull: [{ $arrayElemAt: ["$salesData.salesCount", 0] }, 0],
           },
-
           averageRating: {
             $round: [
               {
@@ -494,19 +662,16 @@ export const getSellerProducts = async (sellerId) => {
               2,
             ],
           },
-
           reviewCount: {
             $ifNull: [{ $arrayElemAt: ["$reviewData.reviewCount", 0] }, 0],
           },
         },
       },
-
       {
         $sort: {
           createdAt: -1,
         },
       },
-
       {
         $project: {
           category: 0,
@@ -558,9 +723,15 @@ export const updateSellerProduct = async (
   const updatedData = { ...updateData };
 
   if (updatedData.categoryId) {
+    if (!ObjectId.isValid(updatedData.categoryId)) {
+      const error = new Error("Invalid category ID.");
+      error.statusCode = 400;
+      throw error;
+    }
+
     const category = await db.collection("categories").findOne({
       _id: new ObjectId(updatedData.categoryId),
-      status: "active",
+      isActive: true,
     });
 
     if (!category) {
@@ -747,6 +918,7 @@ export const updateSellerProduct = async (
   };
 };
 
+
 export const archiveSellerProduct = async (productId, sellerId) => {
   if (!ObjectId.isValid(productId) || !ObjectId.isValid(sellerId)) {
     const error = new Error("Invalid product or seller ID.");
@@ -783,6 +955,7 @@ export const archiveSellerProduct = async (productId, sellerId) => {
     message: "Product archived successfully.",
   };
 };
+
 
 export const getSellerProductById = async (productId, sellerId) => {
   if (!ObjectId.isValid(productId) || !ObjectId.isValid(sellerId)) {

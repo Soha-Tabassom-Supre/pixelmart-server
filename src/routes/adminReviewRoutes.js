@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 
 import {
   getAllReviewsController,
@@ -7,7 +8,7 @@ import {
 
 import { requireJWT } from "../middleware/requireJWT.js";
 import { authorizeRoles } from "../middleware/authorizeRoles.js";
-import { validateQuery } from "../middleware/validateQuery.js";
+import { validateQuery, validateParams } from "../middleware/validateBody.js";
 import { validateBody } from "../middleware/validateBody.js";
 
 import {
@@ -17,13 +18,19 @@ import {
 
 const router = Router();
 
-router.use(requireJWT, authorizeRoles("admin"));
+const reviewIdSchema = z
+  .object({
+    reviewId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid review ID."),
+  })
+  .strict();
 
+router.use(requireJWT, authorizeRoles("admin"));
 
 router.get("/", validateQuery(adminReviewQuerySchema), getAllReviewsController);
 
 router.patch(
   "/:reviewId/visibility",
+  validateParams(reviewIdSchema),
   validateBody(updateReviewVisibilitySchema),
   updateReviewVisibilityController,
 );

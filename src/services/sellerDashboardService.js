@@ -18,12 +18,11 @@ export const getSellerDashboard = async (sellerId) => {
   const ordersCollection = db.collection("orders");
   const reviewsCollection = db.collection("reviews");
 
- 
   const now = new Date();
   const startDate = new Date(now.getFullYear(), now.getMonth() - 11, 1);
 
   const [productStats, orderResults, ratingResults] = await Promise.all([
-  
+
     productsCollection
       .aggregate([
         {
@@ -40,7 +39,6 @@ export const getSellerDashboard = async (sellerId) => {
       ])
       .toArray(),
 
-   
     ordersCollection
       .aggregate([
         {
@@ -178,9 +176,13 @@ export const getSellerDashboard = async (sellerId) => {
       ])
       .toArray(),
 
-   
     reviewsCollection
       .aggregate([
+        {
+          $match: {
+            isHidden: { $ne: true },
+          },
+        },
         {
           $lookup: {
             from: "products",
@@ -206,7 +208,6 @@ export const getSellerDashboard = async (sellerId) => {
       .toArray(),
   ]);
 
- 
   const productCounts = {
     totalProducts: 0,
     approvedProducts: 0,

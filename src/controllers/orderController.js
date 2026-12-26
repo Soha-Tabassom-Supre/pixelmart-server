@@ -40,8 +40,7 @@ export const getBuyerOrdersController = async (req, res, next) => {
 export const getBuyerOrderByIdController = async (req, res, next) => {
   try {
     const buyerId = req.user.id;
-    const { orderId } = req.params;
-
+  const { orderId } = req.validatedParams;
     const order = await getBuyerOrderById(buyerId, orderId);
 
     return res.status(200).json({

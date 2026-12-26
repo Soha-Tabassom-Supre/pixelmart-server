@@ -15,7 +15,6 @@ export const updateCartItemQuantitySchema = z
   })
   .strict();
 
-
 export const cartProductIdSchema = z
   .object({
     productId: z.string().regex(/^[0-9a-fA-F]{24}$/, {

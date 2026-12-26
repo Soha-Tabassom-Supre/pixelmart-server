@@ -6,15 +6,16 @@ export const getAdminDashboard = async () => {
   const usersCollection = db.collection("users");
   const productsCollection = db.collection("products");
   const ordersCollection = db.collection("orders");
-  const categoriesCollection = db.collection("categories");
 
   const now = new Date();
+
   const startDate = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1),
   );
 
   const [
     userStats,
+    totalUsersCount,
     productStats,
     orderStats,
     monthlySales,
@@ -22,7 +23,6 @@ export const getAdminDashboard = async () => {
     categoryDistribution,
     pendingSellerApplications,
   ] = await Promise.all([
-
     usersCollection
       .aggregate([
         {
@@ -34,7 +34,8 @@ export const getAdminDashboard = async () => {
       ])
       .toArray(),
 
-   
+    usersCollection.countDocuments(),
+
     productsCollection
       .aggregate([
         {
@@ -46,7 +47,6 @@ export const getAdminDashboard = async () => {
       ])
       .toArray(),
 
-  
     ordersCollection
       .aggregate([
         {
@@ -87,7 +87,6 @@ export const getAdminDashboard = async () => {
       ])
       .toArray(),
 
-   
     ordersCollection
       .aggregate([
         {
@@ -115,7 +114,6 @@ export const getAdminDashboard = async () => {
         },
       ])
       .toArray(),
-
 
     usersCollection
       .aggregate([
@@ -197,17 +195,14 @@ export const getAdminDashboard = async () => {
     }),
   ]);
 
- 
   const users = {
-    totalUsers: 0,
+    totalUsers: totalUsersCount,
     totalBuyers: 0,
     totalSellers: 0,
     totalAdmins: 0,
   };
 
   for (const item of userStats) {
-    users.totalUsers += item.count;
-
     if (item._id === "buyer") {
       users.totalBuyers = item.count;
     } else if (item._id === "seller") {
@@ -216,7 +211,6 @@ export const getAdminDashboard = async () => {
       users.totalAdmins = item.count;
     }
   }
-
 
   const products = {
     totalProducts: 0,

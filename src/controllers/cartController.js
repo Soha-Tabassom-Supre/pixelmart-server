@@ -21,7 +21,6 @@ export const getCartController = async (req, res, next) => {
   }
 };
 
-
 export const addToCartController = async (req, res, next) => {
   try {
     const userId = req.user.id;
@@ -41,8 +40,8 @@ export const addToCartController = async (req, res, next) => {
 export const updateCartItemQuantityController = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const { productId } = req.validatedParams;
     const { quantity } = req.validatedBody;
-    const { productId } = req.params;
 
     const result = await updateCartItemQuantity(userId, productId, quantity);
 
@@ -58,7 +57,7 @@ export const updateCartItemQuantityController = async (req, res, next) => {
 export const removeCartItemController = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { productId } = req.params;
+    const { productId } = req.validatedParams;
 
     const result = await removeCartItem(userId, productId);
 

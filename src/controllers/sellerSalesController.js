@@ -3,13 +3,14 @@ import {
   getSellerEarnings,
 } from "../services/sellerSalesService.js";
 
+
 export const getSellerSalesController = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10 } = req.query;
+    const { page, limit } = req.validatedQuery;
 
     const result = await getSellerSales(req.user.id, page, limit);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Seller sales retrieved successfully.",
       ...result,

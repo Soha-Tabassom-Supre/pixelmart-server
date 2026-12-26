@@ -7,6 +7,7 @@ import {
   updateReviewVisibility,
 } from "../services/reviewService.js";
 
+
 export const createReviewController = async (req, res, next) => {
   try {
     const buyerId = req.user.id;
@@ -23,9 +24,10 @@ export const createReviewController = async (req, res, next) => {
   }
 };
 
+
 export const getProductReviewsController = async (req, res, next) => {
   try {
-    const { productId } = req.params;
+    const { productId } = req.validatedParams;
 
     const page = Number(req.query.page) || 1;
     const limit = Number(req.query.limit) || 10;
@@ -44,7 +46,7 @@ export const getProductReviewsController = async (req, res, next) => {
 export const updateReviewController = async (req, res, next) => {
   try {
     const buyerId = req.user.id;
-    const { reviewId } = req.params;
+    const { reviewId } = req.validatedParams;
     const updates = req.validatedBody;
 
     const result = await updateReview(buyerId, reviewId, updates);
@@ -61,7 +63,7 @@ export const updateReviewController = async (req, res, next) => {
 export const deleteReviewController = async (req, res, next) => {
   try {
     const buyerId = req.user.id;
-    const { reviewId } = req.params;
+    const { reviewId } = req.validatedParams;
 
     const result = await deleteReview(buyerId, reviewId);
 
@@ -74,12 +76,9 @@ export const deleteReviewController = async (req, res, next) => {
   }
 };
 
-
 export const getAllReviewsController = async (req, res, next) => {
   try {
-    const page = Number(req.query.page) || 1;
-    const limit = Number(req.query.limit) || 10;
-    const status = req.query.status || "all";
+    const { page, limit, status } = req.validatedQuery;
 
     const result = await getAllReviews(page, limit, status);
 
@@ -92,10 +91,9 @@ export const getAllReviewsController = async (req, res, next) => {
   }
 };
 
-
 export const updateReviewVisibilityController = async (req, res, next) => {
   try {
-    const { reviewId } = req.params;
+    const { reviewId } = req.validatedParams;
     const { isHidden, moderationReason } = req.validatedBody;
     const adminId = req.user.id;
 

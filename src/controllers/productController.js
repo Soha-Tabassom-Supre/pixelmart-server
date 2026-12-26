@@ -3,6 +3,7 @@ import { getApprovedProducts } from "../services/productService.js";
 import { updateSellerProduct } from "../services/productService.js";
 import { archiveSellerProduct } from "../services/productService.js";
 import { getSellerProductById } from "../services/productService.js";
+import { getPublicProductById } from "../services/productService.js";
 
 export const createProductController = async (req, res, next) => {
   try {
@@ -46,7 +47,7 @@ export const getApprovedProductsController = async (req, res, next) => {
       page,
       limit,
     });
-    
+
     return res.status(200).json({
       message: "Products retrieved successfully.",
       ...result,
@@ -108,6 +109,22 @@ export const getSellerProductByIdController = async (req, res, next) => {
 
     return res.status(200).json({
       message: "Seller product retrieved successfully.",
+      product,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getPublicProductByIdController = async (req, res, next) => {
+  try {
+    const { productId } = req.validatedParams;
+
+    const product = await getPublicProductById(productId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Product details retrieved successfully.",
       product,
     });
   } catch (error) {
