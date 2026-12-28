@@ -13,6 +13,13 @@ export const createAuth = () => {
     secret: process.env.BETTER_AUTH_SECRET,
     trustedOrigins: [process.env.FRONTEND_URL],
 
+    advanced: {
+      defaultCookieAttributes: {
+        sameSite: "none",
+        secure: true,
+      },
+    },
+    
     plugins: [jwt()],
 
     emailAndPassword: {

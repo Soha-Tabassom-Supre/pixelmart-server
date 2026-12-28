@@ -78,9 +78,11 @@ export const paymentSuccessController = async (req, res, next) => {
 
 export const paymentIpnController = async (req, res, next) => {
   try {
-   const { val_id: valId } = req.body;
-   const status = req.body.status?.toUpperCase();
-   
+    const { val_id: valId } = req.body;
+    const rawStatus = req.body.status;
+    const status =
+      typeof rawStatus === "string" ? rawStatus.toUpperCase() : "";
+
     if (!status) {
       return res.status(400).json({
         success: false,
@@ -135,6 +137,7 @@ export const paymentIpnController = async (req, res, next) => {
     next(error);
   }
 };
+
 
 export const paymentFailController = async (req, res, next) => {
   try {
