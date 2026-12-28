@@ -1,17 +1,21 @@
 import {
   createOrder,
+  createBuyNowOrder,
   getBuyerOrders,
   getBuyerOrderById,
   getSellerOrders,
   getAllOrders,
-  getAdminOrderById
+  getAdminOrderById,
 } from "../services/orderService.js";
 
 export const createOrderController = async (req, res, next) => {
   try {
     const buyerId = req.user.id;
+    const { productId } = req.validatedBody;
 
-    const result = await createOrder(buyerId);
+    const result = productId
+      ? await createBuyNowOrder(buyerId, productId)
+      : await createOrder(buyerId);
 
     return res.status(201).json({
       success: true,

@@ -15,6 +15,7 @@ import {
   reactivateCategoryController,
 } from "../controllers/categoryController.js";
 
+import { getAllCategoriesController } from "../controllers/categoryController.js";
 const router = Router();
 
 router.get("/", getActiveCategoriesController);
@@ -49,6 +50,13 @@ router.patch(
   requireJWT,
   authorizeRoles("admin"),
   reactivateCategoryController,
+);
+
+router.get(
+  "/admin/all",
+  requireJWT,
+  authorizeRoles("admin"),
+  getAllCategoriesController,
 );
 
 export default router;

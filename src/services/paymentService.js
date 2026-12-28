@@ -75,9 +75,25 @@ export const initiatePayment = async (buyerId, orderId, customer) => {
     throw new Error("This order is not available for payment.");
   }
 
-  if (order.paymentId) {
-    throw new Error("A payment attempt already exists for this order.");
-  }
+   if (order.paymentId) {
+     const existingPayment = await paymentsCollection.findOne({
+       _id: order.paymentId,
+       orderId: orderObjectId,
+       buyerId: buyerObjectId,
+       status: "initiated",
+     });
+
+     if (existingPayment?.gatewayUrl) {
+       return {
+         tranId: existingPayment.tranId,
+         gatewayUrl: existingPayment.gatewayUrl,
+       };
+     }
+
+     throw new Error(
+       "A payment attempt is still being processed. Please try again later.",
+     );
+   }
 
   const amount = normalizeAmount(order.totalAmount);
 
@@ -122,6 +138,7 @@ export const initiatePayment = async (buyerId, orderId, customer) => {
     status: "initiated",
     gateway: "sslcommerz",
     sessionKey: null,
+    gatewayUrl: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -266,15 +283,23 @@ export const initiatePayment = async (buyerId, orderId, customer) => {
     );
   }
 
-  await paymentsCollection.updateOne(
-    { _id: payment._id, status: "initiated" },
-    {
-      $set: {
-        sessionKey: gatewayResponse.sessionkey || null,
-        updatedAt: new Date(),
-      },
-    },
-  );
+   const updateResult = await paymentsCollection.updateOne(
+     { _id: payment._id, status: "initiated" },
+     {
+       $set: {
+         sessionKey: gatewayResponse.sessionkey || null,
+         gatewayUrl: gatewayResponse.GatewayPageURL,
+         updatedAt: new Date(),
+       },
+     },
+   );
+
+   if (updateResult.matchedCount !== 1) {
+     throw new Error(
+       "Payment session was created, but the payment record could not be updated.",
+     );
+   }
+
 
   return {
     tranId,
@@ -363,7 +388,7 @@ export const verifyPayment = async (valId) => {
     throw new Error("Payment has not been successfully validated.");
   }
 
-  if (!validation.tran_id || validation.val_id !== valId) {
+  if (!validation.tran_id || validation.val_id !== valId.trim()) {
     throw new Error("Payment validation details do not match.");
   }
 
@@ -426,6 +451,7 @@ export const verifyPayment = async (valId) => {
   };
 };
 
+
 export const completePayment = async (valId) => {
   const { payment, order, validation } = await verifyPayment(valId);
 
@@ -436,6 +462,12 @@ export const completePayment = async (valId) => {
   const ordersCollection = db.collection("orders");
   const cartsCollection = db.collection("carts");
 
+  const receiptDetails = {
+    orderId: order._id.toString(),
+    amount: payment.amount,
+    currency: payment.currency,
+  };
+
   if (payment.status === "paid") {
     if (order.paymentStatus !== "paid" || order.orderStatus !== "completed") {
       throw new Error("Payment and order statuses are inconsistent.");
@@ -445,6 +477,7 @@ export const completePayment = async (valId) => {
       message: "Payment has already been completed.",
       paymentStatus: "paid",
       orderStatus: "completed",
+      ...receiptDetails,
     };
   }
 
@@ -453,6 +486,7 @@ export const completePayment = async (valId) => {
       message: "Payment is awaiting manual review.",
       paymentStatus: "review_required",
       requiresReview: true,
+      ...receiptDetails,
     };
   }
 
@@ -476,14 +510,21 @@ export const completePayment = async (valId) => {
         throw new Error("Payment or order record no longer exists.");
       }
 
-      if (currentPayment.status === "paid") {
-        result = {
-          message: "Payment has already been completed.",
-          paymentStatus: "paid",
-          orderStatus: "completed",
-        };
-        return;
-      }
+     if (currentPayment.status === "paid") {
+       if (
+         currentOrder.paymentStatus !== "paid" ||
+         currentOrder.orderStatus !== "completed"
+       ) {
+         throw new Error("Payment and order statuses are inconsistent.");
+       }
+
+       result = {
+         message: "Payment has already been completed.",
+         paymentStatus: "paid",
+         orderStatus: "completed",
+       };
+       return;
+     }
 
       if (currentPayment.status === "review_required") {
         result = {
@@ -609,51 +650,53 @@ export const completePayment = async (valId) => {
         { session },
       );
 
-      const cart = await cartsCollection.findOne(
-        { userId: currentPayment.buyerId },
-        { session },
-      );
+      if (currentOrder.checkoutType !== "buy_now") {
+        const cart = await cartsCollection.findOne(
+          { userId: currentPayment.buyerId },
+          { session },
+        );
 
-      if (cart?.items?.length) {
-        for (const item of currentOrder.items || []) {
-          const productId =
-            item.productId instanceof ObjectId
-              ? item.productId
-              : new ObjectId(item.productId);
+        if (cart?.items?.length) {
+          for (const item of currentOrder.items || []) {
+            const productId =
+              item.productId instanceof ObjectId
+                ? item.productId
+                : new ObjectId(item.productId);
 
-          const quantity = Number(item.quantity);
+            const quantity = Number(item.quantity);
 
-          if (!Number.isInteger(quantity) || quantity <= 0) {
-            throw new Error("Invalid product quantity in the order.");
+            if (!Number.isInteger(quantity) || quantity <= 0) {
+              throw new Error("Invalid product quantity in the order.");
+            }
+
+            await cartsCollection.updateOne(
+              {
+                userId: currentPayment.buyerId,
+                "items.productId": productId,
+              },
+              {
+                $inc: {
+                  "items.$.quantity": -quantity,
+                },
+                $set: {
+                  updatedAt: now,
+                },
+              },
+              { session },
+            );
           }
 
           await cartsCollection.updateOne(
+            { userId: currentPayment.buyerId },
             {
-              userId: currentPayment.buyerId,
-              "items.productId": productId,
-            },
-            {
-              $inc: {
-                "items.$.quantity": -quantity,
+              $pull: {
+                items: { quantity: { $lte: 0 } },
               },
-              $set: {
-                updatedAt: now,
-              },
+              $set: { updatedAt: now },
             },
             { session },
           );
         }
-
-        await cartsCollection.updateOne(
-          { userId: currentPayment.buyerId },
-          {
-            $pull: {
-              items: { quantity: { $lte: 0 } },
-            },
-            $set: { updatedAt: now },
-          },
-          { session },
-        );
       }
 
       result = {
@@ -663,11 +706,15 @@ export const completePayment = async (valId) => {
       };
     });
 
-    return result;
+    return {
+      ...result,
+      ...receiptDetails,
+    };
   } finally {
     await session.endSession();
   }
 };
+
 
 export const updatePaymentStatus = async (tranId, requestedStatus) => {
   if (typeof tranId !== "string" || !tranId.trim()) {
@@ -693,11 +740,18 @@ export const updatePaymentStatus = async (tranId, requestedStatus) => {
     throw new Error("Payment record not found.");
   }
 
+  const receiptDetails = {
+    orderId: payment.orderId.toString(),
+    amount: payment.amount,
+    currency: payment.currency,
+  };
+
   if (payment.status === "paid") {
     return {
       updated: false,
       status: "paid",
       message: "Payment has already been completed.",
+      ...receiptDetails,
     };
   }
 
@@ -706,6 +760,7 @@ export const updatePaymentStatus = async (tranId, requestedStatus) => {
       updated: false,
       status: "review_required",
       message: "Payment is awaiting manual review.",
+      ...receiptDetails,
     };
   }
 
@@ -714,6 +769,7 @@ export const updatePaymentStatus = async (tranId, requestedStatus) => {
       updated: false,
       status: payment.status,
       message: "Payment is already processed.",
+      ...receiptDetails,
     };
   }
 
@@ -724,6 +780,7 @@ export const updatePaymentStatus = async (tranId, requestedStatus) => {
       updated: false,
       status: "initiated",
       message: "Gateway has not returned a transaction record yet.",
+      ...receiptDetails,
     };
   }
 
@@ -747,9 +804,11 @@ export const updatePaymentStatus = async (tranId, requestedStatus) => {
     const result = await completePayment(transaction.val_id);
 
     return {
-      updated: true,
-      status: result.paymentStatus,
-      message: result.message,
+      updated: result.paymentStatus === "paid",
+      ...result,
+      orderId: result.orderId || receiptDetails.orderId,
+      amount: result.amount ?? payment.amount,
+      currency: result.currency || payment.currency,
     };
   }
 
@@ -758,6 +817,7 @@ export const updatePaymentStatus = async (tranId, requestedStatus) => {
       updated: false,
       status: "initiated",
       message: "Gateway has not confirmed a final payment status.",
+      ...receiptDetails,
     };
   }
 
@@ -822,11 +882,13 @@ export const updatePaymentStatus = async (tranId, requestedStatus) => {
       message: updated
         ? "Gateway-confirmed payment status recorded."
         : "Payment was already processed.",
+      ...receiptDetails,
     };
   } finally {
     await session.endSession();
   }
 };
+
 
 export const getAdminPayments = async ({
   page = 1,
@@ -880,7 +942,7 @@ export const getAdminPayments = async ({
         updatedAt: 1,
         paidAt: 1,
       })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .toArray(),

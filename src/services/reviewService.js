@@ -412,3 +412,48 @@ export const updateReviewVisibility = async (
   };
 };
 
+
+export const getBuyerReviews = async (buyerId) => {
+  const db = getDB();
+
+  const reviewsCollection = db.collection("reviews");
+  const productsCollection = db.collection("products");
+
+  if (!ObjectId.isValid(buyerId)) {
+    const error = new Error("Invalid buyer ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const reviews = await reviewsCollection
+    .find({ buyerId: new ObjectId(buyerId) })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  const productIds = [
+    ...new Map(
+      reviews.map((review) => [review.productId.toString(), review.productId]),
+    ).values(),
+  ];
+
+  const products = await productsCollection
+    .find(
+      { _id: { $in: productIds } },
+      {
+        projection: {
+          name: 1,
+          thumbnail: 1,
+        },
+      },
+    )
+    .toArray();
+
+  const productMap = new Map(
+    products.map((product) => [product._id.toString(), product]),
+  );
+
+  return reviews.map((review) => ({
+    ...review,
+    product: productMap.get(review.productId.toString()) || null,
+  }));
+};

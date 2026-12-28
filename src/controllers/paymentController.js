@@ -34,10 +34,43 @@ export const paymentSuccessController = async (req, res, next) => {
 
     const result = await completePayment(valId);
 
-    return res.status(200).json({
-      success: true,
-      ...result,
-    });
+    const frontendUrl = process.env.FRONTEND_URL?.replace(/\/+$/, "");
+
+    if (!frontendUrl) {
+      throw new Error("Frontend URL is not configured.");
+    }
+
+    if (result.paymentStatus === "paid") {
+      const params = new URLSearchParams({
+        orderId: result.orderId,
+        amount: String(result.amount),
+        currency: result.currency,
+      });
+
+      return res.redirect(
+        `${frontendUrl}/payment/success?${params.toString()}`,
+      );
+    }
+
+    if (
+      result.requiresReview ||
+      result.paymentStatus === "review_required" ||
+      result.paymentStatus === "late_success"
+    ) {
+      const params = new URLSearchParams();
+
+      if (result.orderId) {
+        params.set("orderId", result.orderId);
+      }
+
+      const query = params.toString();
+
+      return res.redirect(
+        `${frontendUrl}/payment/pending${query ? `?${query}` : ""}`,
+      );
+    }
+
+    return res.redirect(`${frontendUrl}/payment/pending`);
   } catch (error) {
     next(error);
   }
@@ -45,8 +78,9 @@ export const paymentSuccessController = async (req, res, next) => {
 
 export const paymentIpnController = async (req, res, next) => {
   try {
-    const { status, val_id: valId } = req.body;
-
+   const { val_id: valId } = req.body;
+   const status = req.body.status?.toUpperCase();
+   
     if (!status) {
       return res.status(400).json({
         success: false,
@@ -114,13 +148,45 @@ export const paymentFailController = async (req, res, next) => {
     }
 
     const result = await updatePaymentStatus(tranId, "failed");
+    const paymentStatus = result.paymentStatus || result.status;
 
-    return res.status(200).json({
-      success: true,
-      message: result.updated
-        ? "Payment failure recorded."
-        : "Payment was already processed or could not be updated.",
-    });
+    const frontendUrl = process.env.FRONTEND_URL?.replace(/\/+$/, "");
+
+    if (!frontendUrl) {
+      throw new Error("Frontend URL is not configured.");
+    }
+
+    if (paymentStatus === "paid") {
+      const params = new URLSearchParams({
+        orderId: result.orderId,
+        amount: String(result.amount),
+        currency: result.currency,
+      });
+
+      return res.redirect(
+        `${frontendUrl}/payment/success?${params.toString()}`,
+      );
+    }
+
+    if (
+      paymentStatus === "review_required" ||
+      paymentStatus === "late_success" ||
+      paymentStatus === "initiated"
+    ) {
+      const params = new URLSearchParams();
+
+      if (result.orderId) {
+        params.set("orderId", result.orderId);
+      }
+
+      const query = params.toString();
+
+      return res.redirect(
+        `${frontendUrl}/payment/pending${query ? `?${query}` : ""}`,
+      );
+    }
+
+    return res.redirect(`${frontendUrl}/payment/failed`);
   } catch (error) {
     next(error);
   }
@@ -138,13 +204,45 @@ export const paymentCancelController = async (req, res, next) => {
     }
 
     const result = await updatePaymentStatus(tranId, "cancelled");
+    const paymentStatus = result.paymentStatus || result.status;
 
-    return res.status(200).json({
-      success: true,
-      message: result.updated
-        ? "Payment cancellation recorded."
-        : "Payment was already processed or could not be updated.",
-    });
+    const frontendUrl = process.env.FRONTEND_URL?.replace(/\/+$/, "");
+
+    if (!frontendUrl) {
+      throw new Error("Frontend URL is not configured.");
+    }
+
+    if (paymentStatus === "paid") {
+      const params = new URLSearchParams({
+        orderId: result.orderId,
+        amount: String(result.amount),
+        currency: result.currency,
+      });
+
+      return res.redirect(
+        `${frontendUrl}/payment/success?${params.toString()}`,
+      );
+    }
+
+    if (
+      paymentStatus === "review_required" ||
+      paymentStatus === "late_success" ||
+      paymentStatus === "initiated"
+    ) {
+      const params = new URLSearchParams();
+
+      if (result.orderId) {
+        params.set("orderId", result.orderId);
+      }
+
+      const query = params.toString();
+
+      return res.redirect(
+        `${frontendUrl}/payment/pending${query ? `?${query}` : ""}`,
+      );
+    }
+
+    return res.redirect(`${frontendUrl}/payment/cancelled`);
   } catch (error) {
     next(error);
   }

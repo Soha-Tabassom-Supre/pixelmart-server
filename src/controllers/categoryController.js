@@ -5,6 +5,7 @@ import {
   updateCategory,
   deactivateCategory,
   reactivateCategory,
+  getAllCategories,
 } from "../services/categoryService.js";
 
 
@@ -70,6 +71,19 @@ export const reactivateCategoryController = async (req, res, next) => {
     const result = await reactivateCategory(req.params.categoryId);
 
     return res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAllCategoriesController = async (req, res, next) => {
+  try {
+    const result = await getAllCategories();
+
+    return res.status(200).json({
+      success: true,
+      categories: result,
+    });
   } catch (error) {
     next(error);
   }

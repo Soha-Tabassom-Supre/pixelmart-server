@@ -5,6 +5,7 @@ import {
   deleteReview,
   getAllReviews,
   updateReviewVisibility,
+  getBuyerReviews,
 } from "../services/reviewService.js";
 
 
@@ -107,6 +108,21 @@ export const updateReviewVisibilityController = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getBuyerReviewsController = async (req, res, next) => {
+  try {
+    const buyerId = req.user.id;
+
+    const reviews = await getBuyerReviews(buyerId);
+
+    return res.status(200).json({
+      success: true,
+      reviews,
     });
   } catch (error) {
     next(error);

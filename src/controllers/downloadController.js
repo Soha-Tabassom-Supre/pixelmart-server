@@ -1,4 +1,7 @@
-import { getProductDownloadUrl } from "../services/downloadService.js";
+import {
+  getProductDownloadUrl,
+  getBuyerDownloadHistory,
+} from "../services/downloadService.js";
 
 export const downloadProductController = async (req, res, next) => {
   try {
@@ -11,6 +14,19 @@ export const downloadProductController = async (req, res, next) => {
       success: true,
       message: "Download link generated successfully.",
       ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getBuyerDownloadHistoryController = async (req, res, next) => {
+  try {
+    const history = await getBuyerDownloadHistory(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      history,
     });
   } catch (error) {
     next(error);

@@ -32,20 +32,11 @@ const productIdSchema = z
   })
   .strict();
 
-
 router.get(
   "/",
   validateQuery(productQuerySchema),
   getApprovedProductsController,
 );
-
-
-router.get(
-  "/:productId",
-  validateParams(productIdSchema),
-  getPublicProductByIdController,
-);
-
 
 router.post(
   "/",
@@ -58,7 +49,6 @@ router.post(
   validateBody(createProductSchema),
   createProductController,
 );
-
 
 router.get(
   "/my-products",
@@ -89,7 +79,6 @@ router.patch(
   updateSellerProductController,
 );
 
-
 router.patch(
   "/:productId/archive",
   requireJWT,
@@ -97,6 +86,12 @@ router.patch(
   requireActiveSeller,
   validateParams(productIdSchema),
   archiveSellerProductController,
+);
+
+router.get(
+  "/:productId",
+  validateParams(productIdSchema),
+  getPublicProductByIdController,
 );
 
 export default router;

@@ -7,7 +7,7 @@ import {
   getSellerOrdersController,
   getAllOrdersController,
 } from "../controllers/orderController.js";
-
+import { createOrderSchema } from "../validators/orderValidator.js";
 import { requireJWT } from "../middleware/requireJWT.js";
 import { authorizeRoles } from "../middleware/authorizeRoles.js";
 import { requireActiveSeller } from "../middleware/requireActiveSeller.js";
@@ -16,11 +16,13 @@ import {
   orderIdSchema,
   orderQuerySchema,
 } from "../validators/orderValidator.js";
-
-import { validateParams, validateQuery } from "../middleware/validateBody.js";
+import {
+  validateParams,
+  validateQuery,
+  validateBody,
+} from "../middleware/validateBody.js";
 const router = Router();
 
-router.post("/", requireJWT, authorizeRoles("buyer"), createOrderController);
 
 router.get(
   "/my-orders",
@@ -60,4 +62,13 @@ router.get(
   validateParams(orderIdSchema),
   getAdminOrderByIdController,
 );
+
+router.post(
+  "/",
+  requireJWT,
+  authorizeRoles("buyer"),
+  validateBody(createOrderSchema),
+  createOrderController,
+);
+
 export default router;

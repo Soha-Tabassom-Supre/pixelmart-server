@@ -6,6 +6,7 @@ import {
   getProductReviewsController,
   updateReviewController,
   deleteReviewController,
+  getBuyerReviewsController,
 } from "../controllers/reviewController.js";
 
 import { requireJWT } from "../middleware/requireJWT.js";
@@ -63,4 +64,10 @@ router.delete(
   deleteReviewController,
 );
 
+router.get(
+  "/my-reviews",
+  requireJWT,
+  authorizeRoles("buyer"),
+  getBuyerReviewsController,
+);
 export default router;

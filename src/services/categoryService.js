@@ -1,7 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDB } from "../config/database.js";
 
-
 export const createCategory = async (categoryData) => {
   const categoriesCollection = getDB().collection("categories");
 
@@ -46,7 +45,6 @@ export const createCategory = async (categoryData) => {
     throw error;
   }
 };
-
 
 export const getActiveCategories = async () => {
   const categoriesCollection = getDB().collection("categories");
@@ -191,7 +189,6 @@ export const deactivateCategory = async (categoryId) => {
   };
 };
 
-
 export const reactivateCategory = async (categoryId) => {
   const categoriesCollection = getDB().collection("categories");
 
@@ -223,4 +220,15 @@ export const reactivateCategory = async (categoryId) => {
   return {
     message: "Category reactivated successfully.",
   };
+};
+
+export const getAllCategories = async () => {
+  const categoriesCollection = getDB().collection("categories");
+
+  const categories = await categoriesCollection
+    .find({})
+    .sort({ name: 1 })
+    .toArray();
+
+  return categories;
 };

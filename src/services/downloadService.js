@@ -68,3 +68,57 @@ export const getProductDownloadUrl = async (buyerId, productId) => {
     expiresIn: 60,
   };
 };
+
+
+export const getBuyerDownloadHistory = async (buyerId) => {
+  if (!ObjectId.isValid(buyerId)) {
+    const error = new Error("Invalid buyer ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const history = await getDB()
+    .collection("downloadHistory")
+    .aggregate([
+      {
+        $match: {
+          buyerId: new ObjectId(buyerId),
+        },
+      },
+      {
+        $sort: {
+          downloadedAt: -1,
+        },
+      },
+      {
+        $lookup: {
+          from: "products",
+          localField: "productId",
+          foreignField: "_id",
+          as: "product",
+        },
+      },
+      {
+        $unwind: {
+          path: "$product",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          productId: 1,
+          orderId: 1,
+          downloadedAt: 1,
+          productName: {
+            $ifNull: ["$product.name", "Deleted Product"],
+          },
+          thumbnail: "$product.thumbnail",
+        },
+      },
+    ])
+    .toArray();
+
+  return history;
+};
+

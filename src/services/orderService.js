@@ -98,6 +98,74 @@ export const createOrder = async (buyerId) => {
   };
 };
 
+export const createBuyNowOrder = async (buyerId, productId) => {
+  const db = getDB();
+  const productsCollection = db.collection("products");
+  const ordersCollection = db.collection("orders");
+
+  if (!ObjectId.isValid(buyerId)) {
+    const error = new Error("Invalid buyer ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (!ObjectId.isValid(productId)) {
+    const error = new Error("Invalid product ID.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const buyerObjectId = new ObjectId(buyerId);
+  const productObjectId = new ObjectId(productId);
+
+  const product = await productsCollection.findOne({
+    _id: productObjectId,
+    status: "approved",
+  });
+if (!product) {
+  const error = new Error("Product not found or unavailable.");
+  error.statusCode = 404;
+  throw error;
+}
+
+  const unitPrice =
+    product.discountPrice != null &&
+    product.discountPrice < product.regularPrice
+      ? product.discountPrice
+      : product.regularPrice;
+
+  const newOrder = {
+    buyerId: buyerObjectId,
+    items: [
+      {
+        productId: product._id,
+        sellerId: product.sellerId,
+        productName: product.name,
+        thumbnail: product.thumbnail,
+        unitPrice,
+        quantity: 1,
+        subtotal: unitPrice,
+      },
+    ],
+    totalAmount: unitPrice,
+    currency: "BDT",
+    orderStatus: "pending",
+    paymentStatus: "unpaid",
+    paymentId: null,
+    checkoutType: "buy_now",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const result = await ordersCollection.insertOne(newOrder);
+
+  return {
+    message: "Buy Now order created successfully.",
+    orderId: result.insertedId,
+    order: newOrder,
+  };
+};
+
 export const getBuyerOrders = async (buyerId) => {
   const ordersCollection = getDB().collection("orders");
 
